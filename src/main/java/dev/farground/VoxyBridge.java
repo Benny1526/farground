@@ -1,5 +1,6 @@
 package dev.farground;
 
+import me.cortex.voxy.client.VoxyClientInstance;
 import me.cortex.voxy.common.world.WorldEngine;
 import me.cortex.voxy.common.world.service.VoxelIngestService;
 import me.cortex.voxy.commonImpl.VoxyCommon;
@@ -11,6 +12,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 
 /**
@@ -35,6 +37,19 @@ final class VoxyBridge {
 		var voxy = VoxyCommon.getInstance();
 		WorldIdentifier id = WorldIdentifier.of(level);
 		return voxy != null && id != null && voxy.isIngestEnabled(id);
+	}
+
+	/**
+	 * Voxy's folder for this world and dimension ({@code <world>/voxy/<id>}), opening Voxy's
+	 * storage for it first so the folder exists. null if Voxy can't say (not running, or a Voxy
+	 * version that keeps its data elsewhere).
+	 */
+	static Path worldFolder(ServerLevel level) {
+		if (!(VoxyCommon.getInstance() instanceof VoxyClientInstance voxy)) return null;
+		WorldIdentifier id = WorldIdentifier.of(level);
+		if (id == null || id.getOrCreateEngine() == null) return null;
+		Path base = voxy.getStorageBasePath();
+		return base == null ? null : base.resolve(id.getWorldId());
 	}
 
 	/** Hands a generated chunk to Voxy. realLight: use Minecraft's lighting, else work it out from the height. */

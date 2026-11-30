@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- **Distant terrain is rebuilt when Voxy's storage is replaced.** If Voxy's data for a world was
+  deleted, renamed or recreated (for example after moving a broken cache aside), Farground still
+  thought everything was sent and left the distance empty until `/farground reset`. It now keeps
+  a small id file in Voxy's folder for each dimension and notices when that folder is new, then
+  forgets its progress for that dimension and fills it in again. Nothing changes when Voxy's
+  storage is intact. Not done for Distant Horizons yet.
+
 ## 1.11.0 - far land no longer fills your disk, better with C2ME
 - **Far chunks aren't saved any more.** Most of what Farground fills in is far land where it only
   generates the land shape (no trees). Your LOD mod already has those chunks, and Minecraft's

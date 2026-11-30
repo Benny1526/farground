@@ -111,10 +111,15 @@ public final class Generator {
 	private volatile boolean settled; // everything in range got done, and little has come up since
 
 	private static final class DimState {
+		final Path file;
 		final DoneIndex done;
 		final LongOpenHashSet pending = new LongOpenHashSet();
 		final StaleChunks stale;
+		boolean lodChecked;   // compared Voxy's storage with the progress file this session
+		int lodCheckTries;
+		int lodCheckAt;
 		DimState(Path file) {
+			this.file = file;
 			this.done = new DoneIndex(file);
 			this.stale = new StaleChunks(file.resolveSibling(file.getFileName() + ".stale"));
 		}
@@ -613,6 +618,7 @@ public final class Generator {
 			if (level == null) { areas.pollFirst(); continue; }
 			if (useDh && DhBridge.busy(level)) { waitingReason = "letting Distant Horizons catch up"; return; }
 			DimState state = dim(level);
+			checkLodStorage(level, state);
 			// Drop finished chunks now and then, so a huge area doesn't keep every key it ever asked for.
 			if (job.requested.size() > 4096) job.requested.removeIf((LongPredicate) k -> !state.pending.contains(k));
 			pump(level, state, job.spiral, cap, true, job.x, job.z, job.requested);
@@ -657,8 +663,9 @@ public final class Generator {
 				continue;
 			}
 
-			Spiral spiral = spiralFor(player, level, innerRadius);
 			DimState state = dim(level);
+			checkLodStorage(level, state);
+			Spiral spiral = spiralFor(player, level, innerRadius);
 			if (spiral.finished()) {
 				if (state.pending.isEmpty()) announceDone(player, level, spiral);
 				continue;
@@ -1100,6 +1107,44 @@ public final class Generator {
 		areas.clear();
 		areaStatus = null;
 		return n;
+	}
+
+	/**
+	 * Once per dimension each time the world opens: if Voxy's storage for it was deleted, renamed
+	 * or recreated since the progress file was filled (say, a corrupt cache moved aside), the
+	 * progress no longer matches what Voxy has, so forget it and build the distance again.
+	 * Same as /farground reset, done automatically. An intact storage changes nothing.
+	 */
+	private void checkLodStorage(ServerLevel level, DimState state) {
+		if (state.lodChecked || !useVoxy || ticks < state.lodCheckAt) return;
+		state.lodCheckAt = ticks + SECOND;
+		try {
+			Path dir = VoxyBridge.worldFolder(level);
+			if (dir == null) return;
+			Path record = state.file.resolveSibling(state.file.getFileName() + ".voxy");
+			LodStorageId.Result r = LodStorageId.check(dir, dir.resolve("storage"), record);
+			if (r == LodStorageId.Result.NOT_YET) {
+				// Voxy keeps its data somewhere else (custom storage settings): stop asking after a minute.
+				if (++state.lodCheckTries >= 60) {
+					state.lodChecked = true;
+					Farground.LOG.info("Voxy's storage for {} isn't in {}; can't tell if it gets replaced",
+							level.dimension().identifier(), dir.resolve("storage"));
+				}
+				return;
+			}
+			state.lodChecked = true;
+			if (r == LodStorageId.Result.REPLACED && state.done.count() > 0) {
+				Farground.LOG.info("Voxy's storage for {} is new or was replaced since Farground last ran; forgetting"
+						+ " the {} chunks it had sent so the distant terrain gets built again", level.dimension().identifier(), state.done.count());
+				state.done.clear();
+				state.done.saveIfDirty();
+				settled = false;
+				restartSpirals();
+			}
+		} catch (Exception e) {
+			state.lodChecked = true;
+			Farground.LOG.warn("Could not check Voxy's storage for {}", level.dimension().identifier(), e);
+		}
 	}
 
 	/** Clears progress for one dimension so it gets generated again. */
