@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.1 - distant terrain comes back after Voxy's storage is replaced
 - **Distant terrain is rebuilt when Voxy's storage is replaced.** If Voxy's data for a world was
   deleted, renamed or recreated (for example after moving a broken cache aside), Farground still
   thought everything was sent and left the distance empty until `/farground reset`. It now keeps
