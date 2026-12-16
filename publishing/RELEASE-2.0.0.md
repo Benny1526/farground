@@ -1,40 +1,31 @@
-# Releasing Farground 1.11.1
+# Releasing Farground 2.0.0
 
-A small fix release. Do these in order. Nothing goes public until step 4.
+A major update for servers. Do these in order. Nothing goes public until step 4.
 
-## 1. Test in-game
-1.11.1 has one change: Farground notices when Voxy's storage for a world was replaced and
-fills the distance in again.
-
-- [x] Updating keeps your progress: "Maybe forever" opened with the new jar, wrote
-      `voxy/<id>/farground-id.txt` and `data/farground/minecraft_overworld.bin.voxy`, and
-      didn't regenerate anything (2026-11-29).
-- [x] A normal session and closing the world are clean (2026-11-29, 20:19-22:00).
-- [ ] Optional: in a copy of a world, close it, rename its `voxy/<id>` folder, and reopen it.
-      The log says "Voxy's storage for minecraft:overworld is new or was replaced" and the
-      distance fills in again.
+## 1. Test
+- [x] On a copy of the Geyser server (fresh world, nobody online, 2026-12-16): generates around
+      spawn at ~170 chunks/s and keeps the server awake; once done, the server pauses 60 s later
+      and saves first.
+- [x] Area jobs: `/farground area border` refuses a 100,000-block border and queues a 1,600-block
+      one; stopped mid-job, the next start logs "Carrying on with 1 area job(s)" and finishes it.
+- [x] Low disk: with `minFreeDiskGb` above the free space it pauses at once with a warning.
+- [x] Corner display on the real server, joined from Prism with Farground installed (2026-12-16).
+- [ ] Optional: a singleplayer session with the pause menu open for a few minutes; memory stays flat.
 
 ## 2. Build the release jars
-The four 1.11.1 jars are already built and in `dist\` and both upload kits (2026-11-30).
-`build-release.ps1` can't build the Fabric jars inside the Favorites folder (Loom can't
-replace a Minecraft jar there), so a rebuild goes through a copy in `%TEMP%\fgbuild`.
+The four 2.0.0 jars are built and in `dist\` and both upload kits (2026-12-16). Fabric jars are
+built through the copy in `%TEMP%\fgbuild` (Loom can't replace a Minecraft jar in Favorites).
 
 ## 3. Commit, tag and push
-Suggested commit message:
-
-```
-1.11.1: rebuild distant terrain when Voxy's storage is replaced
-```
-
-The fix itself is already committed. Then tag `v1.11.1` and push `main` and the tag. GitHub
-Actions builds both Minecraft versions on the push.
+Done: `v2.0.0` tagged and pushed with `main`. GitHub Actions builds both Minecraft versions.
 
 ## 4. Publish
-1. **GitHub release** for `v1.11.1`: notes from `curseforge-kit/3-changelog-1.11.1.md`, the four
+1. **GitHub release** for `v2.0.0`: notes from `curseforge-kit/3-changelog-2.0.0.md`, the four
    jars from `dist\` attached.
-2. **CurseForge:** follow `curseforge-kit/CHECKLIST.md`. The description hasn't changed, so skip
-   part A and upload the four files.
-3. **Modrinth:** follow `modrinth-kit/CHECKLIST.md`. Same here: skip part A, add the four versions.
+2. **CurseForge:** follow `curseforge-kit/CHECKLIST.md`. The description changed (server
+   features), so do part A too, then upload the four files.
+3. **Modrinth:** follow `modrinth-kit/CHECKLIST.md`. Same: part A for the description, then add
+   the four versions.
 
 Use the same changelog everywhere. Do all three on the same day, so nobody finds a version on one
 site that isn't on the others.
