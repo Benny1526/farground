@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased - no pile-up while paused, no empty corners
+- **Nothing piles up while the game is paused.** With the pause menu open in singleplayer,
+  Minecraft stops ticking, so it unloads no chunks. Farground kept asking for a new chunk each
+  time one finished, and all of them stayed in memory until you went back to the game, which
+  could fill it and stop the world from saving. Farground now asks for nothing while the game
+  is paused; the few chunks already on their way just finish.
+- **No empty corners around a fresh world.** Minecraft loads a circle of chunks around you, but
+  Farground skipped a square of the same size, so the corners between the two stayed empty until
+  you moved. It now skips only what Minecraft loads itself, using the view distance each player
+  actually has. Only those corner chunks are added (92 at view distance 16, 576 at 32); nothing
+  that was already done is done again.
+
 ## 1.11.1 - distant terrain comes back after Voxy's storage is replaced
 - **Distant terrain is rebuilt when Voxy's storage is replaced.** If Voxy's data for a world was
   deleted, renamed or recreated (for example after moving a broken cache aside), Farground still

@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.ChunkResult;
+import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
@@ -592,6 +593,11 @@ public final class Generator {
 	private void fill0() {
 		if (!cfg.enabled) { waitingReason = "disabled in config"; return; }
 		if (paused) { waitingReason = "paused"; return; }
+		// Singleplayer game menu open: the server stops ticking, so Minecraft unloads nothing and
+		// our held tickets never expire, but chunks already asked for still finish and call
+		// fill(). Asking for more then would pile every new chunk up in memory until you resume,
+		// which could fill it and leave the world unable to save. Ask for nothing until it ticks again.
+		if (server.isPaused()) { waitingReason = "paused"; return; }
 		if (onBattery) { waitingReason = "paused while on battery power"; return; }
 		if (memoryTight) { waitingReason = "waiting for free memory"; return; }
 
@@ -646,7 +652,6 @@ public final class Generator {
 		if (players.isEmpty()) { waitingReason = "no players"; return; }
 
 		int viewDistance = server.getPlayerList().getViewDistance();
-		int innerRadius = viewDistance + 1;
 		boolean anyWork = false, anyWaitingNearby = false, anyDimensionOff = false, lodBusy = false;
 
 		int offset = ticks % players.size();
@@ -665,7 +670,7 @@ public final class Generator {
 
 			DimState state = dim(level);
 			checkLodStorage(level, state);
-			Spiral spiral = spiralFor(player, level, innerRadius);
+			Spiral spiral = spiralFor(player, level, viewDistanceOf(player, viewDistance));
 			if (spiral.finished()) {
 				if (state.pending.isEmpty()) announceDone(player, level, spiral);
 				continue;
@@ -758,7 +763,12 @@ public final class Generator {
 		return ok;
 	}
 
-	private Spiral spiralFor(ServerPlayer player, ServerLevel level, int innerRadius) {
+	/** The view distance Minecraft uses for this player's chunks (lower if they set their own lower). */
+	private static int viewDistanceOf(ServerPlayer player, int serverViewDistance) {
+		return player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned p ? p.viewDistance() : serverViewDistance;
+	}
+
+	private Spiral spiralFor(ServerPlayer player, ServerLevel level, int viewDistance) {
 		UUID uuid = player.getUUID();
 		ChunkPos pos = player.chunkPosition();
 		int cx = pos.x(), cz = pos.z();
@@ -774,10 +784,11 @@ public final class Generator {
 		Spiral s = spirals.get(uuid);
 		boolean moved = s == null
 				|| spiralDims.get(uuid) != level.dimension()
+				|| s.viewDistance != viewDistance
 				|| Math.max(Math.abs(cx - s.centerX), Math.abs(cz - s.centerZ)) >= cfg.recenterChunks;
 		if (moved) {
 			// Each new ring starts with the part you are looking at.
-			s = new Spiral(cx, cz, innerRadius, radiusNow, () -> {
+			s = new Spiral(cx, cz, viewDistance, radiusNow, () -> {
 				ServerPlayer p = server.getPlayerList().getPlayer(uuid);
 				return p == null ? Double.NaN : p.getYRot();
 			});
@@ -1072,11 +1083,17 @@ public final class Generator {
 		Spiral s = spirals.get(players.get(0).getUUID());
 		if (s == null) return;
 		int r = radiusNow;
-		int inner = server.getPlayerList().getViewDistance() + 1;
+		int vd = s.viewDistance;
 		DoneIndex done = dim(level).done;
 		long outer = done.countInSquare(s.centerX - r, s.centerZ - r, s.centerX + r, s.centerZ + r);
-		long innerDone = done.countInSquare(s.centerX - inner + 1, s.centerZ - inner + 1, s.centerX + inner - 1, s.centerZ + inner - 1);
-		long total = (long) (2 * r + 1) * (2 * r + 1) - (long) (2 * inner - 1) * (2 * inner - 1);
+		// Minus the middle Minecraft loads itself (round, see Spiral.skipped).
+		long innerDone = 0;
+		for (int dx = -vd; dx <= vd; dx++) {
+			for (int dz = -vd; dz <= vd; dz++) {
+				if (Spiral.skipped(dx, dz, vd) && done.isDone(s.centerX + dx, s.centerZ + dz, false)) innerDone++;
+			}
+		}
+		long total = (long) (2 * r + 1) * (2 * r + 1) - Spiral.skippedCount(vd);
 		progress = total <= 0 ? 1 : Math.min(1.0, (outer - innerDone) / (double) total);
 		remaining = total <= 0 ? 0 : Math.max(0, total - (outer - innerDone));
 		if (progress < SETTLED_PROGRESS && remaining > SETTLED_REMAINING && !waitingReason.startsWith("done")) settled = false;

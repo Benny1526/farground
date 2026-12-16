@@ -4,7 +4,8 @@ import java.util.Arrays;
 import java.util.function.DoubleSupplier;
 
 /**
- * Walks chunks outward from a center, nearest first, skipping the inner radius.
+ * Walks chunks outward from a center, nearest first, skipping the chunks Minecraft itself loads
+ * around the player.
  *
  * Chunks are visited in square tiles (TILE x TILE chunks), with the tiles themselves walked in
  * square rings. Inside a tile, chunks share neighbors, and Minecraft has to partly generate a
@@ -12,12 +13,20 @@ import java.util.function.DoubleSupplier;
  *
  * Within each ring, the tiles in the direction you are looking come first, so the horizon in
  * front of you fills in before the land behind you.
+ *
+ * The skipped middle matches Minecraft's own view distance, which is round: it sends a chunk when
+ * it is within the view distance by straight-line distance, with a 2-chunk allowance (see
+ * ChunkTrackingView.isWithinDistance). Skipping a square instead left the corners between that
+ * circle and the square empty until you moved. A chunk is skipped only if it is inside both the
+ * old square and Minecraft's circle, so nothing that was generated before is skipped now.
  */
 public final class Spiral {
 	public static final int TILE = 8;
 
 	public final int centerX, centerZ;
-	private final int innerRadius, maxRadius;
+	/** Minecraft's view distance around the center, whose chunks are skipped; 0 = skip nothing. */
+	public final int viewDistance;
+	private final int maxRadius;
 	private final int maxTileRing;
 	private final DoubleSupplier yaw; // degrees, Minecraft convention; NaN or null = no preference
 
@@ -28,18 +37,18 @@ public final class Spiral {
 	private int tileX, tileZ;
 	private boolean finished;
 
-	public Spiral(int centerX, int centerZ, int innerRadius, int maxRadius) {
-		this(centerX, centerZ, innerRadius, maxRadius, null);
+	public Spiral(int centerX, int centerZ, int viewDistance, int maxRadius) {
+		this(centerX, centerZ, viewDistance, maxRadius, null);
 	}
 
-	public Spiral(int centerX, int centerZ, int innerRadius, int maxRadius, DoubleSupplier yaw) {
+	public Spiral(int centerX, int centerZ, int viewDistance, int maxRadius, DoubleSupplier yaw) {
 		this.centerX = centerX;
 		this.centerZ = centerZ;
-		this.innerRadius = Math.max(0, innerRadius);
+		this.viewDistance = Math.max(0, viewDistance);
 		this.maxRadius = maxRadius;
 		this.maxTileRing = (maxRadius + TILE) / TILE + 1;
 		this.yaw = yaw;
-		this.tileRing = Math.max(0, this.innerRadius / TILE - 1);
+		this.tileRing = Math.max(0, nearestKept(this.viewDistance) / TILE - 1);
 		this.tileStep = 0;
 		startRing();
 		setTile();
@@ -63,14 +72,45 @@ public final class Spiral {
 				inTile = 0;
 				advanceTile();
 			}
-			int d = Math.max(Math.abs(x - centerX), Math.abs(z - centerZ));
-			if (d >= innerRadius && d <= maxRadius) {
+			int dx = x - centerX, dz = z - centerZ;
+			if (Math.max(Math.abs(dx), Math.abs(dz)) <= maxRadius && !skipped(dx, dz, viewDistance)) {
 				out[0] = x;
 				out[1] = z;
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the chunk at this offset from the center is one Minecraft loads itself with this view
+	 * distance (so it is skipped): within the view distance as a square, and within Minecraft's circle.
+	 */
+	public static boolean skipped(int dx, int dz, int viewDistance) {
+		if (viewDistance <= 0) return false;
+		int ax = Math.abs(dx), az = Math.abs(dz);
+		if (Math.max(ax, az) > viewDistance) return false;
+		// Minecraft: ChunkTrackingView.isWithinDistance(..., includeOuterChunksAdjacentToViewBorder = true)
+		long ex = Math.max(0, ax - 2), ez = Math.max(0, az - 2);
+		return ex * ex + ez * ez < (long) viewDistance * viewDistance;
+	}
+
+	/** How many chunks skipped() skips for this view distance. */
+	public static long skippedCount(int viewDistance) {
+		long n = 0;
+		for (int dx = -viewDistance; dx <= viewDistance; dx++) {
+			for (int dz = -viewDistance; dz <= viewDistance; dz++) {
+				if (skipped(dx, dz, viewDistance)) n++;
+			}
+		}
+		return n;
+	}
+
+	/** Square distance of the nearest chunk that isn't skipped: a corner, just outside the circle. */
+	private static int nearestKept(int viewDistance) {
+		for (int k = 0; ; k++) {
+			if (!skipped(k, k, viewDistance)) return k;
+		}
 	}
 
 	private void advanceTile() {
