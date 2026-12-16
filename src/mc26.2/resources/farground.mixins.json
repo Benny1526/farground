@@ -3,8 +3,13 @@
 	"minVersion": "0.8",
 	"package": "dev.farground.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"mixins": [],
+	"mixins": [
+		"MinecraftServerAccess"
+	],
 	"injectors": {
 		"defaultRequire": 1
-	}
+	},
+	"server": [
+		"DedicatedServerMixin"
+	]
 }

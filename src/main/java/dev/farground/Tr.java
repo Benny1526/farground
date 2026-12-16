@@ -106,6 +106,7 @@ public final class Tr {
 		reason("paused", "paused");
 		reason("paused while on battery power", "battery");
 		reason("waiting for free memory", "memory");
+		reason("paused: disk almost full", "disk");
 		reason("waiting for Voxy to start", "voxy_start");
 		reason("letting Voxy catch up", "voxy_busy");
 		reason("waiting for Distant Horizons to start", "dh_start");
@@ -116,6 +117,7 @@ public final class Tr {
 		reason("generating (slowed while you move)", "generating_moving");
 		reason("generating (turbo while you are away)", "generating_turbo");
 		reason("generating area", "generating_area");
+		reason("generating (nobody online)", "generating_empty");
 		reason("no players", "no_players");
 		reason("waiting for the chunks around you to load", "waiting_nearby");
 		reason("done - turned off in this dimension (settings)", "done_dimension_off");

@@ -128,6 +128,19 @@ public final class FargroundCommands {
 		return tr("farground.cmd.area", radius, blockX, blockZ);
 	}
 
+	/** Largest area the border fill takes, in chunks from the center (same as /farground area). */
+	public static final int MAX_AREA_RADIUS = 2048;
+
+	/** Queues the whole world border of this dimension as an area job, if it is a sensible size. */
+	public static Component areaBorder(Generator g, ServerLevel level) {
+		var border = level.getWorldBorder();
+		int radius = (int) Math.ceil(border.getSize() / 2 / 16);
+		if (radius > MAX_AREA_RADIUS) return tr("farground.cmd.area_border_big", MAX_AREA_RADIUS * 16 * 2);
+		int cx = (int) Math.floor(border.getCenterX()), cz = (int) Math.floor(border.getCenterZ());
+		g.addArea(level, Math.floorDiv(cx, 16), Math.floorDiv(cz, 16), radius);
+		return tr("farground.cmd.area_border", radius, cx, cz);
+	}
+
 	public static Component cancelAreas(Generator g) {
 		int n = g.cancelAreas();
 		return n == 0 ? tr("farground.cmd.area_none") : tr("farground.cmd.area_cancel", n);
@@ -151,8 +164,9 @@ public final class FargroundCommands {
 						.then(literal("cancel").executes(c -> run(c, g -> pruneCancel()))))
 				.then(literal("area")
 						.then(literal("cancel").executes(c -> run(c, FargroundCommands::cancelAreas)))
+						.then(literal("border").executes(c -> run(c, g -> areaBorder(g, c.getSource().getLevel()))))
 						.then(argument("x", IntegerArgumentType.integer()).then(argument("z", IntegerArgumentType.integer())
-								.then(argument("radius", IntegerArgumentType.integer(1, 2048)).executes(c -> run(c, g -> area(g,
+								.then(argument("radius", IntegerArgumentType.integer(1, MAX_AREA_RADIUS)).executes(c -> run(c, g -> area(g,
 										c.getSource().getLevel(),
 										IntegerArgumentType.getInteger(c, "x"),
 										IntegerArgumentType.getInteger(c, "z"),

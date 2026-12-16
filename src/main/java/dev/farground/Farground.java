@@ -115,6 +115,12 @@ public final class Farground {
 		}
 	}
 
+	/** Asked by the dedicated server before it pauses for being empty (see DedicatedServerMixin). */
+	public static boolean keepServerAwake() {
+		Generator g = generator;
+		return g != null && g.keepServerAwake();
+	}
+
 	public static void serverTick(MinecraftServer server) {
 		Generator g = generator;
 		if (g != null) g.tick();

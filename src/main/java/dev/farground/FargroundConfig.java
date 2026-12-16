@@ -61,6 +61,14 @@ public final class FargroundConfig {
 	 */
 	public boolean fastLighting = true;
 
+	// ---- Dedicated servers ----
+	/**
+	 * Keep generating while nobody is online: around spawn and where each player last was, out
+	 * to radiusChunks. Holds off the server's pause-when-empty-seconds until that land is done
+	 * (or an /farground area job is finished); after that the server pauses as usual.
+	 */
+	public boolean generateWhileEmpty = true;
+
 	// ---- Speed ----
 	/** Upper limit on chunks generating at once. The real limit adapts to lag. */
 	public int maxConcurrent = Math.clamp(Runtime.getRuntime().availableProcessors() * 4L, 16, 128);
@@ -106,6 +114,8 @@ public final class FargroundConfig {
 	 * Replaces the old experimental saveUnvisitedChunks, which also skipped chunks with trees.
 	 */
 	public boolean saveFarTerrain = false;
+	/** Pause while the world's drive has less than this many GB free (0 = never). */
+	public int minFreeDiskGb = 5;
 
 	// ---- Compatibility ----
 	/**
@@ -166,6 +176,7 @@ public final class FargroundConfig {
 		tickBudgetMs = Math.clamp(tickBudgetMs, 10.0, 200.0);
 		recenterChunks = Math.clamp(recenterChunks, 1, 128);
 		holdTicks = Math.clamp(holdTicks, 0, 1200);
+		minFreeDiskGb = Math.clamp(minFreeDiskGb, 0, 10_000);
 		if (hud == null) hud = HudMode.WHILE_GENERATING;
 		if (hudCorner == null) hudCorner = HudCorner.TOP_LEFT;
 	}

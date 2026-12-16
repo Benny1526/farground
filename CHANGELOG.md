@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased - no pile-up while paused, no empty corners
+## 2.0.0 - made for servers
 - **Nothing piles up while the game is paused.** With the pause menu open in singleplayer,
   Minecraft stops ticking, so it unloads no chunks. Farground kept asking for a new chunk each
   time one finished, and all of them stayed in memory until you went back to the game, which
@@ -11,6 +11,24 @@
   you moved. It now skips only what Minecraft loads itself, using the view distance each player
   actually has. Only those corner chunks are added (92 at view distance 16, 576 at 32); nothing
   that was already done is done again.
+- **The corner display works on servers.** Before, it only showed in singleplayer, so on a
+  server you couldn't tell Farground was working without `/farground status`. The server now
+  sends the status once a second to players who have Farground installed, with the progress
+  and time left for each player's own area. Players without it, including Bedrock players
+  joining through Geyser, get nothing and can still join as before. Needs Farground on both
+  the server and your game.
+- **Keeps going when nobody is online.** On a dedicated server, Farground used to stop as soon as
+  everyone left. Now it carries on around spawn and around where each player last was, out to
+  the usual radius, and keeps the server from pausing (`pause-when-empty-seconds`) until that
+  land is done. Then the server pauses as usual. Where players were is remembered across
+  restarts. Turn it off with `generateWhileEmpty` in `config/farground.json`.
+- **Area jobs survive restarts.** `/farground area` jobs are saved with the world and carry on
+  after a restart or crash, skipping what was already done.
+- **Fill the whole world border.** `/farground area border` queues everything inside the world
+  border (up to 65,536 blocks across). With the two changes above, Farground can do what Chunky
+  is usually installed for.
+- **Pauses when the disk is nearly full.** Farground waits while the world's drive has less than
+  5 GB free (`minFreeDiskGb`), and carries on once there is room again.
 
 ## 1.11.1 - distant terrain comes back after Voxy's storage is replaced
 - **Distant terrain is rebuilt when Voxy's storage is replaced.** If Voxy's data for a world was

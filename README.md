@@ -12,7 +12,7 @@ hosting a LAN world, and on dedicated servers.
 **Fabric**
 | | 26.2 | 26.3 |
 |---|---|---|
-| Jar | `farground-1.11.1+26.2.jar` | `farground-1.11.1+26.3.jar` |
+| Jar | `farground-2.0.0+26.2.jar` | `farground-2.0.0+26.3.jar` |
 | Fabric Loader | 0.18+ | 0.18+ |
 | LOD mod (one or both) | Voxy 0.2.19-beta, or Distant Horizons 3.3.3 | Voxy 0.2.20-beta, or Distant Horizons 3.3.4 (tested) |
 | Optional | Mod Menu + Cloth Config (settings screen) | same |
@@ -21,7 +21,7 @@ hosting a LAN world, and on dedicated servers.
 **NeoForge**
 | | 26.2 | 26.3 |
 |---|---|---|
-| Jar | `farground-neoforge-1.11.1+26.2.jar` | `farground-neoforge-1.11.1+26.3.jar` |
+| Jar | `farground-neoforge-2.0.0+26.2.jar` | `farground-neoforge-2.0.0+26.3.jar` |
 | NeoForge | 26.2.0.93+ | 26.3.0.99+ (tested) |
 | LOD mod | Distant Horizons 3.3.3 | Distant Horizons 3.3.4 (tested) |
 | Optional | Cloth Config (settings screen, under Mods → Farground → Config) | same |
@@ -114,6 +114,7 @@ Singleplayer: anyone. Dedicated server: operators (`/farground status|pause|resu
 | `/farground speed <n>` | Most chunks at once while you stand still |
 | `/farground movingspeed <n>` | Most chunks at once while moving (0 = pause while moving) |
 | `/farground area <x> <z> <radius>` | Fill a square around a block position at full detail, Chunky-style |
+| `/farground area border` | Fill everything inside the world border (up to 65,536 blocks across) |
 | `/farground area cancel` | Cancel queued area jobs |
 | `/farground autotune` / `autotune cancel` | Find the best speed for this PC (stand still ~1.5 min) |
 | `/farground prune` / `prune cancel` | When the world closes, delete saved far land-shape chunks (see Disk use) |
@@ -143,6 +144,8 @@ Everything is in **Mod Menu -> Farground** (needs Cloth Config), or `config/farg
 | `frameRateAware` | `true` | Back off when FPS dips |
 | `pauseOnBattery` | `true` | Pause while a laptop is unplugged |
 | `flyAhead` | `true` | Generate ahead when flying fast |
+| `generateWhileEmpty` | `true` | Dedicated servers: keep generating around spawn and where players last were while nobody is online |
+| `minFreeDiskGb` | `5` | Pause while the world's drive has less free space than this (0 = never) |
 | `saveFarTerrain` | `false` | `true` = also save far chunks that only have the land shape (see Disk use) |
 | `hud` | `WHILE_GENERATING` | `OFF`, `WHILE_GENERATING` (not for small top-ups as you move around), `ALWAYS` |
 | `hudCorner` | `TOP_LEFT` | Corner for the progress display |
@@ -189,10 +192,18 @@ Put Farground and your LOD mod on the server:
 
 Farground generates finished chunks around online players, throttled by server tick time,
 and the LOD mod stores them and sends them to players. Operators can fill an area ahead of
-time with `/farground area <x> <z> <radius>` (also from the server console, with nobody
-online); progress messages go to the server log. Tested on 26.3 with both: an 81x81-chunk
-area at full detail took under a minute. The automatic radius, terrain-only rings, fast
-lighting, the progress display and FPS checks are singleplayer-only.
+time with `/farground area <x> <z> <radius>`, or the whole world border with
+`/farground area border` (also from the server console, with nobody online). Area jobs are
+saved with the world and carry on after a restart. Tested on 26.3 with both: an 81x81-chunk
+area at full detail took under a minute.
+
+While nobody is online, Farground keeps going around spawn and where each player last was,
+and holds off the server's `pause-when-empty-seconds` until that land is done; then the
+server pauses as usual (`generateWhileEmpty`). Players who have Farground installed see the
+progress display in the corner on the server too; players without it (including Bedrock
+players through Geyser) can join as normal. The automatic radius, terrain-only rings, fast
+lighting and FPS checks are singleplayer-only.
+
 ## Existing worlds
 Farground loads chunks you have already explored straight from disk (no regenerating), so
 running it in an old world imports that terrain into Voxy too.

@@ -4,9 +4,13 @@
 	"package": "dev.farground.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
-		"BiomeSourceMixin"
+		"BiomeSourceMixin",
+		"MinecraftServerAccess"
 	],
 	"injectors": {
 		"defaultRequire": 1
-	}
+	},
+	"server": [
+		"DedicatedServerMixin"
+	]
 }

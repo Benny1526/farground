@@ -29,11 +29,13 @@ import net.minecraft.world.level.storage.LevelResource;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -105,6 +107,7 @@ public final class Generator {
 	volatile Tr.Msg areaStatus;     // non-null while an /farground area job runs
 	volatile boolean afk;           // window unfocused, or not moving for afkSeconds
 	volatile boolean memoryTight;   // Java memory above memoryPausePercent
+	volatile boolean diskLow;       // less free disk space than minFreeDiskGb
 	volatile int fullDetailNow;     // full-detail distance in use for the overworld (after "auto")
 	volatile Tr.Msg tuneStatus;     // non-null while auto-tune runs
 	volatile int radiusNow;         // radius in use (after "match my LOD mod")
@@ -160,6 +163,8 @@ public final class Generator {
 		this.useDh = Platform.isModLoaded("distanthorizons");
 		refreshRadius();
 		checkC2me();
+		if (serverMode) loadLastPlaces();
+		loadAreas();
 	}
 
 	/**
@@ -236,6 +241,7 @@ public final class Generator {
 			adjustForFrameRate();
 			onBattery = cfg.pauseOnBattery && Battery.onBattery();
 			checkMemory();
+			if (ticks % (10 * SECOND) == 0 || ticks == SECOND) checkDisk();
 			refreshRadius();
 			refreshFullDetail();
 			stepAutotune();
@@ -248,6 +254,7 @@ public final class Generator {
 			updateAverageRate();
 			updateProgress();
 		}
+		if (ticks % SECOND == 0) sendStatus();
 		trackMovement();
 		lastInFlight = inFlight;
 		lastLimit = cap();
@@ -266,6 +273,7 @@ public final class Generator {
 		spiralDims.keySet().retainAll(online);
 		nearbyCache.keySet().retainAll(online);
 		generatedAtSpiralStart.keySet().retainAll(online);
+		progressByPlayer.keySet().retainAll(online);
 	}
 
 	/** Cut by a quarter when the server falls behind; grow by a quarter with plenty of headroom. */
@@ -411,6 +419,7 @@ public final class Generator {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			double[] now = {p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot()};
 			double[] before = lastPose.put(p.getUUID(), now);
+			if (serverMode) rememberPlace(p);
 			if (before == null) continue;
 			double dx = now[0] - before[0], dz = now[2] - before[2];
 			double[] v = velocity.computeIfAbsent(p.getUUID(), k -> new double[2]);
@@ -600,6 +609,7 @@ public final class Generator {
 		if (server.isPaused()) { waitingReason = "paused"; return; }
 		if (onBattery) { waitingReason = "paused while on battery power"; return; }
 		if (memoryTight) { waitingReason = "waiting for free memory"; return; }
+		if (diskLow) { waitingReason = "paused: disk almost full"; return; }
 
 		if (useVoxy) {
 			String wait = VoxyBridge.notReady();
@@ -635,6 +645,7 @@ public final class Generator {
 				job.requested.removeIf((LongPredicate) k -> !state.pending.contains(k));
 				if (job.requested.isEmpty()) {
 					areas.pollFirst();
+					saveAreas();
 					broadcast("farground.area.done", job.x * 16, job.z * 16, job.radius);
 				} else {
 					break; // wait for its last chunks
@@ -649,7 +660,11 @@ public final class Generator {
 
 		// 2) Then the area around each player.
 		List<ServerPlayer> players = new ArrayList<>(server.getPlayerList().getPlayers());
-		if (players.isEmpty()) { waitingReason = "no players"; return; }
+		if (players.isEmpty()) {
+			if (serverMode && cfg.generateWhileEmpty) fillEmpty(cap);
+			else waitingReason = "no players";
+			return;
+		}
 
 		int viewDistance = server.getPlayerList().getViewDistance();
 		boolean anyWork = false, anyWaitingNearby = false, anyDimensionOff = false, lodBusy = false;
@@ -797,6 +812,165 @@ public final class Generator {
 			generatedAtSpiralStart.put(uuid, generated);
 		}
 		return s;
+	}
+
+	// =====================================================================================
+	// Nobody online (dedicated server): keep going around spawn and where players last were
+	// =====================================================================================
+
+	/** A place to generate around while nobody is online. id: the player's UUID, or SPAWN_ID. */
+	private record Place(UUID id, ResourceKey<Level> dim, int x, int z) {}
+	private record EmptyFill(Place place, Spiral spiral) {}
+	private static final UUID SPAWN_ID = UUID.nameUUIDFromBytes("farground:spawn".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+	/** Most players remembered; the ones seen longest ago are forgotten first. */
+	private static final int MAX_PLACES = 32;
+
+	/** Where each player was last, most recently seen last. Saved with the world. */
+	private final LinkedHashMap<UUID, Place> lastPlaces = new LinkedHashMap<>();
+	private boolean lastPlacesDirty;
+	private final Map<UUID, EmptyFill> emptyFills = new HashMap<>();
+	/** Everything around the places below is done; the server may pause until something changes. */
+	private volatile boolean emptyDone;
+	private List<Place> emptyCenters = List.of();
+
+	private void rememberPlace(ServerPlayer p) {
+		ChunkPos c = p.chunkPosition();
+		Place old = lastPlaces.get(p.getUUID());
+		if (old != null && old.dim() == p.level().dimension() && old.x() == c.x() && old.z() == c.z()) return;
+		lastPlaces.remove(p.getUUID()); // re-insert at the end: most recently seen
+		lastPlaces.put(p.getUUID(), new Place(p.getUUID(), p.level().dimension(), c.x(), c.z()));
+		while (lastPlaces.size() > MAX_PLACES) lastPlaces.remove(lastPlaces.keySet().iterator().next());
+		lastPlacesDirty = true;
+	}
+
+	/**
+	 * Whether the server should stay awake with nobody online (see DedicatedServerMixin): while
+	 * Farground still has land to fill around spawn or where players were, or an area to finish.
+	 * Once it is done, Minecraft's pause-when-empty setting works as usual.
+	 */
+	public boolean keepServerAwake() {
+		if (!serverMode || stopped || !cfg.enabled || memoryTight || diskLow) return false;
+		if (!areas.isEmpty()) return true;
+		return cfg.generateWhileEmpty && !emptyDone;
+	}
+
+	/** Spawn, then where each player was last (most recent first), skipping places close to one already listed. */
+	private List<Place> emptyCenters() {
+		List<Place> out = new ArrayList<>();
+		var spawn = server.overworld().getRespawnData();
+		out.add(new Place(SPAWN_ID, spawn.dimension(), spawn.pos().getX() >> 4, spawn.pos().getZ() >> 4));
+		List<Place> recent = new ArrayList<>(lastPlaces.values());
+		for (int i = recent.size() - 1; i >= 0; i--) {
+			Place p = recent.get(i);
+			boolean near = false;
+			for (Place o : out) {
+				if (o.dim() == p.dim() && Math.max(Math.abs(o.x() - p.x()), Math.abs(o.z() - p.z())) < cfg.recenterChunks * 4) { near = true; break; }
+			}
+			if (!near) out.add(p);
+		}
+		return out;
+	}
+
+	private void fillEmpty(int cap) {
+		List<Place> centers = emptyCenters();
+		boolean sameCenters = centers.size() == emptyCenters.size();
+		for (int i = 0; sameCenters && i < centers.size(); i++) {
+			Place a = centers.get(i), b = emptyCenters.get(i);
+			sameCenters = a.dim() == b.dim() && a.x() == b.x() && a.z() == b.z();
+		}
+		if (!sameCenters) {
+			emptyCenters = centers;
+			emptyDone = false;
+			Farground.LOG.info("Nobody online: generating around spawn and where players last were ({} places, out to {} chunks)",
+					centers.size(), radiusNow);
+		}
+		if (emptyDone) { waitingReason = "done - everything in range is generated"; return; }
+		int viewDistance = server.getPlayerList().getViewDistance();
+		boolean anyWork = false, lodBusy = false;
+		for (Place c : centers) {
+			if (inFlight >= cap) { anyWork = true; break; }
+			ServerLevel level = server.getLevel(c.dim());
+			if (level == null || !dimensionEnabled(level) || !lodEnabledFor(level)) continue;
+			if (useDh && DhBridge.busy(level)) { lodBusy = true; continue; }
+			DimState state = dim(level);
+			checkLodStorage(level, state);
+			EmptyFill f = emptyFills.get(c.id());
+			if (f == null || !f.place().equals(c)) {
+				f = new EmptyFill(c, new Spiral(c.x(), c.z(), viewDistance, radiusNow));
+				emptyFills.put(c.id(), f);
+			}
+			if (f.spiral().finished()) continue;
+			anyWork = true;
+			pump(level, state, f.spiral(), cap, false, c.x(), c.z(), null);
+		}
+		if (anyWork || inFlight > 0) waitingReason = "generating (nobody online)";
+		else if (lodBusy) waitingReason = "letting Distant Horizons catch up";
+		else {
+			emptyDone = true;
+			waitingReason = "done - everything in range is generated";
+			Farground.LOG.info("Nobody online and everything in range is generated: the server can pause now");
+		}
+	}
+
+	private Path lastPlacesFile() {
+		return server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("farground").resolve("last-places.txt");
+	}
+
+	private void loadLastPlaces() {
+		Path f = lastPlacesFile();
+		if (!Files.exists(f)) return;
+		try {
+			for (String line : Files.readAllLines(f)) {
+				String[] t = line.trim().split(" ");
+				if (t.length != 4) continue;
+				try {
+					ResourceKey<Level> dim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.parse(t[1]));
+					UUID id = UUID.fromString(t[0]);
+					lastPlaces.put(id, new Place(id, dim, Integer.parseInt(t[2]), Integer.parseInt(t[3])));
+				} catch (RuntimeException e) {
+					// skip a damaged line
+				}
+			}
+		} catch (Exception e) {
+			Farground.LOG.warn("Could not read {}", f, e);
+		}
+	}
+
+	private void saveLastPlaces() {
+		if (!lastPlacesDirty) return;
+		Path f = lastPlacesFile();
+		try {
+			Files.createDirectories(f.getParent());
+			StringBuilder sb = new StringBuilder();
+			for (Place p : lastPlaces.values()) {
+				sb.append(p.id()).append(' ').append(p.dim().identifier()).append(' ').append(p.x()).append(' ').append(p.z()).append('\n');
+			}
+			Files.writeString(f, sb);
+			lastPlacesDirty = false;
+		} catch (Exception e) {
+			Farground.LOG.warn("Could not save {}", f, e);
+		}
+	}
+
+	// ---- Free disk space ----
+
+	/** Pause below minFreeDiskGb of free space on the world's drive; resume 1 GB above it. */
+	private void checkDisk() {
+		if (cfg.minFreeDiskGb <= 0) { diskLow = false; return; }
+		try {
+			long free = Files.getFileStore(server.getWorldPath(LevelResource.ROOT)).getUsableSpace();
+			double gb = free / 1e9;
+			if (!diskLow && gb < cfg.minFreeDiskGb) {
+				diskLow = true;
+				Farground.LOG.warn("Only {} GB free on the world's drive (below minFreeDiskGb = {}): pausing until there is more room",
+						String.format("%.1f", gb), cfg.minFreeDiskGb);
+			} else if (diskLow && gb >= cfg.minFreeDiskGb + 1) {
+				diskLow = false;
+				Farground.LOG.info("{} GB free on the world's drive again: carrying on", String.format("%.1f", gb));
+			}
+		} catch (Exception e) {
+			diskLow = false; // can't tell: don't block generation
+		}
 	}
 
 	// =====================================================================================
@@ -1070,18 +1244,42 @@ public final class Generator {
 
 	/** Seconds until the area around the first player is done at the recent average speed, or -1 if unknown. */
 	public long secondsLeft() {
-		long left = remaining;
+		return secondsLeft(remaining);
+	}
+
+	private long secondsLeft(long left) {
 		double rate = averageRate;
 		if (left <= 0 || rateSamples < 6 || rate < 0.5) return -1; // needs 30 s of samples first
 		return (long) Math.ceil(left / rate);
 	}
 
-	/** Share of the ring around the first player that is done (both qualities count). */
+	/** Per player: {share done, chunks left}. Every player on a server, the first in singleplayer. Read by the HUD too. */
+	private final Map<UUID, double[]> progressByPlayer = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/**
+	 * Share of the ring around the first player that is done (both qualities count). On a server
+	 * also for every other player, for their own corner display.
+	 */
 	private void updateProgress() {
 		List<ServerPlayer> players = server.getPlayerList().getPlayers();
-		if (players.isEmpty() || !(players.get(0).level() instanceof ServerLevel level)) return;
-		Spiral s = spirals.get(players.get(0).getUUID());
-		if (s == null) return;
+		for (int i = 0; i < players.size(); i++) {
+			ServerPlayer p = players.get(i);
+			if (i > 0 && !serverMode) break;
+			if (!(p.level() instanceof ServerLevel level)) continue;
+			Spiral s = spirals.get(p.getUUID());
+			if (s == null || spiralDims.get(p.getUUID()) != level.dimension()) continue;
+			double[] pr = progressOf(level, s);
+			progressByPlayer.put(p.getUUID(), pr);
+			if (i == 0) {
+				progress = pr[0];
+				remaining = (long) pr[1];
+				if (progress < SETTLED_PROGRESS && remaining > SETTLED_REMAINING && !waitingReason.startsWith("done")) settled = false;
+			}
+		}
+	}
+
+	/** {share done, chunks left} of the ring around a spiral's center. */
+	private double[] progressOf(ServerLevel level, Spiral s) {
 		int r = radiusNow;
 		int vd = s.viewDistance;
 		DoneIndex done = dim(level).done;
@@ -1094,9 +1292,38 @@ public final class Generator {
 			}
 		}
 		long total = (long) (2 * r + 1) * (2 * r + 1) - Spiral.skippedCount(vd);
-		progress = total <= 0 ? 1 : Math.min(1.0, (outer - innerDone) / (double) total);
-		remaining = total <= 0 ? 0 : Math.max(0, total - (outer - innerDone));
-		if (progress < SETTLED_PROGRESS && remaining > SETTLED_REMAINING && !waitingReason.startsWith("done")) settled = false;
+		double share = total <= 0 ? 1 : Math.min(1.0, (outer - innerDone) / (double) total);
+		long left = total <= 0 ? 0 : Math.max(0, total - (outer - innerDone));
+		return new double[] {share, left};
+	}
+
+	/** What the corner display shows; progress and time left are for the given player's area. */
+	ServerStatus status(UUID player) {
+		String reason = waitingReason;
+		byte state = reason.startsWith("done") ? ServerStatus.DONE
+				: paused ? ServerStatus.PAUSED
+				: onBattery ? ServerStatus.BATTERY
+				: memoryTight ? ServerStatus.MEMORY
+				: diskLow ? ServerStatus.DISK
+				: areaStatus != null ? ServerStatus.AREA
+				: ServerStatus.WORKING;
+		var tune = tuneStatus;
+		byte extra = tune != null && tune.key().equals("farground.tune.trying") ? ServerStatus.EXTRA_TUNING
+				: playersMoving ? ServerStatus.EXTRA_SLOWED
+				: afk && cfg.afkTurbo ? ServerStatus.EXTRA_TURBO
+				: ServerStatus.EXTRA_NONE;
+		double share = progress;
+		long left = remaining;
+		double[] pr = player == null ? null : progressByPlayer.get(player);
+		if (pr != null) { share = pr[0]; left = (long) pr[1]; }
+		return new ServerStatus(state, (float) share, (float) recentRate, (int) Math.min(Integer.MAX_VALUE, secondsLeft(left)),
+				extra, onlyToppingUp());
+	}
+
+	/** Once a second, on a server: each player with Farground installed gets their status for the corner display. */
+	private void sendStatus() {
+		if (!serverMode) return; // singleplayer reads the generator directly
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) Platform.sendStatus(p, status(p.getUUID()));
 	}
 
 	/** With less than this share done and this many chunks left, new land is a real job again. */
@@ -1117,13 +1344,58 @@ public final class Generator {
 	/** Queues an area job in the given dimension. */
 	public void addArea(ServerLevel level, int chunkX, int chunkZ, int radius) {
 		areas.addLast(new AreaJob(level.dimension(), chunkX, chunkZ, radius));
+		saveAreas();
 	}
 
 	public int cancelAreas() {
 		int n = areas.size();
 		areas.clear();
 		areaStatus = null;
+		saveAreas();
 		return n;
+	}
+
+	// ---- Area jobs survive restarts: saved as "dimension x z radius" lines, redone from the start
+	// on load (chunks already done are skipped quickly, so it picks up about where it stopped). ----
+
+	private Path areasFile() {
+		return server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("farground").resolve("areas.txt");
+	}
+
+	private void saveAreas() {
+		Path f = areasFile();
+		try {
+			if (areas.isEmpty()) {
+				Files.deleteIfExists(f);
+				return;
+			}
+			Files.createDirectories(f.getParent());
+			StringBuilder sb = new StringBuilder();
+			for (AreaJob j : areas) sb.append(j.dim.identifier()).append(' ').append(j.x).append(' ').append(j.z).append(' ').append(j.radius).append('\n');
+			Files.writeString(f, sb);
+		} catch (Exception e) {
+			Farground.LOG.warn("Could not save {}", f, e);
+		}
+	}
+
+	private void loadAreas() {
+		Path f = areasFile();
+		if (!Files.exists(f)) return;
+		try {
+			for (String line : Files.readAllLines(f)) {
+				String[] t = line.trim().split(" ");
+				if (t.length != 4) continue;
+				try {
+					ResourceKey<Level> dim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.parse(t[0]));
+					areas.addLast(new AreaJob(dim, Integer.parseInt(t[1]), Integer.parseInt(t[2]), Integer.parseInt(t[3])));
+				} catch (RuntimeException e) {
+					// skip a damaged line
+				}
+			}
+			if (!areas.isEmpty()) Farground.LOG.info("Carrying on with {} area job(s) from last time", areas.size());
+		} catch (Exception e) {
+			Farground.LOG.warn("Could not read {}", f, e);
+		}
 	}
 
 	/**
@@ -1182,6 +1454,8 @@ public final class Generator {
 	public void restartSpirals() {
 		spirals.clear();
 		spiralDims.clear();
+		emptyFills.clear();
+		emptyDone = false;
 		announced.clear();
 	}
 
@@ -1199,6 +1473,7 @@ public final class Generator {
 			s.done.saveIfDirty();
 			s.stale.saveIfDirty();
 		}
+		if (serverMode) saveLastPlaces();
 	}
 
 	/**

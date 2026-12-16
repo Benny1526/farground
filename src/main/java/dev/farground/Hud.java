@@ -14,28 +14,33 @@ public final class Hud {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return; // (HUD elements are skipped entirely while F1 hides the GUI)
 		FargroundConfig cfg = Farground.config();
+		if (cfg == null || cfg.hud == FargroundConfig.HudMode.OFF) return;
+		// Singleplayer: from the generator in this game. On a server: what the server sent.
 		Generator gen = Farground.generator();
-		if (cfg == null || gen == null || cfg.hud == FargroundConfig.HudMode.OFF) return;
+		ServerStatus st = gen != null ? gen.status(mc.player.getUUID()) : ServerStatus.fromServer();
+		if (st == null) return;
 
-		String reason = gen.waitingReason;
-		boolean done = reason.startsWith("done");
-		if (cfg.hud == FargroundConfig.HudMode.WHILE_GENERATING && (done || gen.onlyToppingUp())) return;
+		boolean done = st.state() == ServerStatus.DONE;
+		if (cfg.hud == FargroundConfig.HudMode.WHILE_GENERATING && (done || st.toppingUp())) return;
 
-		String text;
-		if (done) text = Tr.str("farground.hud.done");
-		else if (gen.paused) text = Tr.str("farground.hud.paused");
-		else if (gen.onBattery) text = Tr.str("farground.hud.battery");
-		else if (gen.memoryTight) text = Tr.str("farground.hud.memory");
-		else if (gen.areaStatus != null) text = Tr.str("farground.hud.area", Tr.n(gen.recentRate));
-		else {
-			var tune = gen.tuneStatus;
-			String extra = tune != null && tune.key().equals("farground.tune.trying") ? Tr.str("farground.hud.tuning")
-					: gen.playersMoving ? Tr.str("farground.hud.slowed")
-					: gen.afk && cfg.afkTurbo ? Tr.str("farground.hud.turbo") : "";
-			long left = gen.secondsLeft();
-			String eta = left < 0 ? "" : Tr.str("farground.hud.eta", Tr.duration(left));
-			text = Tr.str("farground.hud.progress", (int) Math.floor(gen.progress * 100), Tr.n(gen.recentRate), eta + extra);
-		}
+		String text = switch (st.state()) {
+			case ServerStatus.DONE -> Tr.str("farground.hud.done");
+			case ServerStatus.PAUSED -> Tr.str("farground.hud.paused");
+			case ServerStatus.BATTERY -> Tr.str("farground.hud.battery");
+			case ServerStatus.MEMORY -> Tr.str("farground.hud.memory");
+			case ServerStatus.DISK -> Tr.str("farground.hud.disk");
+			case ServerStatus.AREA -> Tr.str("farground.hud.area", Tr.n(st.rate()));
+			default -> {
+				String extra = switch (st.extra()) {
+					case ServerStatus.EXTRA_TUNING -> Tr.str("farground.hud.tuning");
+					case ServerStatus.EXTRA_SLOWED -> Tr.str("farground.hud.slowed");
+					case ServerStatus.EXTRA_TURBO -> Tr.str("farground.hud.turbo");
+					default -> "";
+				};
+				String eta = st.secondsLeft() < 0 ? "" : Tr.str("farground.hud.eta", Tr.duration(st.secondsLeft()));
+				yield Tr.str("farground.hud.progress", (int) Math.floor(st.progress() * 100), Tr.n(st.rate()), eta + extra);
+			}
+		};
 
 		var font = mc.font;
 		int w = font.width(text) + PAD * 2;

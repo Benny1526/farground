@@ -96,6 +96,10 @@ public final class FargroundClient {
 						.then(FargroundClient.<S>literal("always").executes(c -> hud(c, r, FargroundConfig.HudMode.ALWAYS))))
 				.then(FargroundClient.<S>literal("area")
 						.then(FargroundClient.<S>literal("cancel").executes(c -> onServer(c, r, FargroundCommands::cancelAreas)))
+						.then(FargroundClient.<S>literal("border").executes(c -> onServer(c, r, g -> {
+							ServerLevel level = currentLevel();
+							return level == null ? Tr.tr("farground.no_world") : FargroundCommands.areaBorder(g, level);
+						})))
 						.then(FargroundClient.<S>argument("x", IntegerArgumentType.integer()).then(FargroundClient.<S>argument("z", IntegerArgumentType.integer())
 								.then(FargroundClient.<S>argument("radius", IntegerArgumentType.integer(1, 2048)).executes(c -> {
 									int x = IntegerArgumentType.getInteger(c, "x");
