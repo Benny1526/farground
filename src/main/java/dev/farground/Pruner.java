@@ -164,9 +164,9 @@ public final class Pruner {
 		return free >= 64 && free * 4 >= fileSectors; // a negative "free" means overlapping chunks
 	}
 
-	/** Statuses up to and including the terrain step (26.2 calls its last ones noise/surface/carvers). */
+	/** Statuses up to and including the terrain step (26.2 calls its last ones noise/surface/carvers; noise_biomes is new in 26.4). */
 	private static final java.util.Set<String> LAND_SHAPE = java.util.Set.of(
-			"empty", "structure_starts", "structure_references", "biomes",
+			"empty", "structure_starts", "structure_references", "noise_biomes", "biomes",
 			"noise", "surface", "carvers", "terrain");
 
 	/** True for a chunk generated no further than the land shape, so nothing spilled out of it. */

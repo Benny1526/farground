@@ -19,14 +19,16 @@ You need Java 25. Fabric:
 ```
 gradlew build -Pmc=26.2
 gradlew build -Pmc=26.3
+gradlew build -Pmc=26.4
 ```
 NeoForge:
 ```
 gradlew -p neoforge build -Pmc=26.2
 gradlew -p neoforge build -Pmc=26.3
+gradlew -p neoforge build -Pmc=26.4
 ```
 Jars end up in `build/libs/` and `neoforge/build/libs/`. In PowerShell, quote the version:
-`"-Pmc=26.3"`. GitHub Actions builds both Minecraft versions on every push and pull request.
+`"-Pmc=26.3"`. GitHub Actions builds every Minecraft version on every push and pull request.
 
 On Windows, if Gradle fails with "Unable to establish loopback connection", run this first:
 ```
@@ -34,12 +36,12 @@ $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=$env:USERPROFILE\.gradle\soc
 ```
 
 ## Where the code lives
-- `src/main/java/dev/farground/`: everything shared by both loaders and both Minecraft versions.
+- `src/main/java/dev/farground/`: everything shared by both loaders and every Minecraft version.
   `Generator` is the core (what to generate next, how fast, when to wait).
 - `src/main/java/dev/farground/fabric/` and `neoforge/src/`: the small loader-specific parts.
   Shared code talks to the loader through `Platform`.
-- `src/mc26.2/` and `src/mc26.3/`: code and mixins for one Minecraft version only. Both builds add
-  the folder for the version being built. Each has its own `farground.mixins.json`.
+- `src/mc26.2/`, `src/mc26.3/` and `src/mc26.4/`: code and mixins for one Minecraft version only. Both builds add
+  the folder for the version being built (NeoForge also has its own `neoforge/src/mc*/`). Each has its own `farground.mixins.json`.
 - `versions/<mc>.properties` and `neoforge/versions/<mc>.properties`: library versions per
   Minecraft version.
 

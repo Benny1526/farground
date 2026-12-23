@@ -9,7 +9,12 @@ public final class Hud {
 	private static final int MARGIN = 4;
 	private static final int PAD = 3;
 
+	/** Up to 26.3 the HUD callback also gets the frame time, which isn't used here. */
 	public void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) {
+		extractRenderState(g);
+	}
+
+	public void extractRenderState(GuiGraphicsExtractor g) {
 		FrameStats.frame(); // called every frame: feeds the stutter detector
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return; // (HUD elements are skipped entirely while F1 hides the GUI)

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ["26.2", "26.3"]
+        mc: ["26.2", "26.3", "26.4"]
         loader: [fabric, neoforge]
         include:
           - loader: fabric

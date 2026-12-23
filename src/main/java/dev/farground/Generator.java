@@ -59,7 +59,7 @@ public final class Generator {
 	private static final int SCAN_BUDGET = 2048;
 	private static final int VOXY_QUEUE_LIMIT = 4096;
 
-	/** Last stage that only builds the land shape: "terrain" in 26.3, "surface" in 26.2. */
+	/** Last stage that only builds the land shape: "terrain" since 26.3, "surface" in 26.2. */
 	private static final ChunkStatus TERRAIN_ONLY = lookupStatus("terrain", "surface");
 
 	private static ChunkStatus lookupStatus(String... names) {

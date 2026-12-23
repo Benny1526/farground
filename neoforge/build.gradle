@@ -25,6 +25,7 @@ sourceSets {
 		java {
 			srcDir '../src/main/java'
 			srcDir "../src/mc${mcTarget}/java"
+			srcDir "src/mc${mcTarget}/java"
 			exclude 'dev/farground/fabric/**'
 		}
 		resources {

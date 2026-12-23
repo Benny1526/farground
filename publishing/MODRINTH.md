@@ -58,7 +58,7 @@ display shows progress and roughly how long is left; `/farground` shows details.
 - C2ME, including its faster chunk threads.
 
 ## Versions
-Minecraft 26.2 and 26.3, Fabric and NeoForge. Java 25.
+Minecraft 26.2, 26.3 and 26.4, Fabric and NeoForge. Java 25.
 - Fabric: Fabric API, plus Voxy 0.2.19+ or Distant Horizons 3.3.3+.
 - NeoForge: Distant Horizons 3.3.3+.
 

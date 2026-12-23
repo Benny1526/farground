@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1
+- **`/farground` works from chat on a server.** With Farground installed in your game, typing
+  `/farground` on a server only answered "Farground only runs in singleplayer or when you host
+  a LAN world", because your game's own copy of the command caught it first. Now that copy
+  only exists while you host the world, so on a server the command goes to the server's
+  Farground (operators only), the same as typing it in the server console.
+- **Minecraft 26.4**, on Fabric and NeoForge, with Distant Horizons 3.4.1. Voxy has no 26.4
+  version yet. 26.4 prepares biomes in a new, extra stage (`noise_biomes`); the disk
+  cleanup and `/farground prune` know about it, so early copies at that stage are removed too.
+
 ## 2.0.0 - made for servers
 - **Nothing piles up while the game is paused.** With the pause menu open in singleplayer,
   Minecraft stops ticking, so it unloads no chunks. Farground kept asking for a new chunk each

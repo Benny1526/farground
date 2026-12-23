@@ -150,7 +150,7 @@ public final class FargroundCommands {
 
 	public static LiteralArgumentBuilder<CommandSourceStack> serverTree() {
 		return literal("farground")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.requires(Commands.hasPermission(McCompat.GAMEMASTERS))
 				.executes(FargroundCommands::serverStatus)
 				.then(literal("status").executes(FargroundCommands::serverStatus))
 				.then(literal("pause").executes(c -> run(c, g -> { g.paused = true; return tr("farground.cmd.paused"); })))

@@ -26,7 +26,8 @@ import java.util.zip.GZIPOutputStream;
 final class StaleChunks {
 	private static final int MAGIC = 0x46475354; // "FGST"
 	/** Stages before any blocks exist. Nothing from a neighbour can be in a chunk this early. */
-	private static final Set<String> EARLY = Set.of("empty", "structure_starts", "structure_references", "biomes");
+	private static final Set<String> EARLY = Set.of("empty", "structure_starts", "structure_references",
+			"noise_biomes", "biomes"); // noise_biomes: new in 26.4
 
 	private final Path file;
 	private final LongArrayList queue = new LongArrayList();

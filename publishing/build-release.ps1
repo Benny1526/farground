@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$versions = @('26.2', '26.3')
+$versions = @('26.2', '26.3', '26.4')
 $modVersion = (Select-String -Path 'gradle.properties' -Pattern '^version=(.+)$').Matches[0].Groups[1].Value.Trim()
 Write-Host "Building Farground $modVersion for Minecraft $($versions -join ', ')"
 

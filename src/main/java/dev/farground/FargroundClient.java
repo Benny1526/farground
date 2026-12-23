@@ -65,7 +65,13 @@ public final class FargroundClient {
 		return RequiredArgumentBuilder.argument(name, type);
 	}
 
-	/** The singleplayer /farground command, for any loader's client command source type. */
+	/**
+	 * The singleplayer /farground command, for any loader's client command source type.
+	 * Each loader must only offer it while {@link #hostingWorld()} (singleplayer or an open LAN
+	 * world). On a dedicated server it has to be missing, so /farground goes to the server's own
+	 * operator command instead of being answered here (both loaders send a command the
+	 * client dispatcher doesn't know on to the server).
+	 */
 	public static <S> LiteralArgumentBuilder<S> commandTree(Replies<S> r) {
 		return FargroundClient.<S>literal("farground")
 				.executes(c -> status(c, r))
@@ -168,6 +174,11 @@ public final class FargroundClient {
 		} catch (Throwable t) {
 			return 64f;
 		}
+	}
+
+	/** True while this client runs the world itself: singleplayer, or a LAN world it opened. */
+	public static boolean hostingWorld() {
+		return Minecraft.getInstance().getSingleplayerServer() != null;
 	}
 
 	/** Why /farground can't act: no LOD mod installed, or not the host of this world. */

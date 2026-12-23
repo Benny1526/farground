@@ -21,6 +21,6 @@ public final class FargroundFabricClient implements ClientModInitializer {
 		var replies = new FargroundClient.Replies<FabricClientCommandSource>(
 				FabricClientCommandSource::sendFeedback, FabricClientCommandSource::sendError);
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) ->
-				dispatcher.register(FargroundClient.commandTree(replies)));
+				dispatcher.register(FargroundClient.commandTree(replies).requires(s -> FargroundClient.hostingWorld())));
 	}
 }

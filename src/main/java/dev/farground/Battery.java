@@ -3,7 +3,6 @@ package dev.farground;
 import com.sun.jna.Native;
 import com.sun.jna.Structure;
 import com.sun.jna.win32.StdCallLibrary;
-import oshi.SystemInfo;
 import oshi.hardware.PowerSource;
 
 import java.nio.file.Files;
@@ -79,7 +78,7 @@ public final class Battery {
 			Path root = Path.of("/sys/class/power_supply");
 			return () -> linuxOnBattery(root);
 		}
-		List<PowerSource> sources = new SystemInfo().getHardware().getPowerSources();
+		List<PowerSource> sources = McCompat.powerSources();
 		return () -> {
 			boolean internal = false, plugged = false;
 			for (PowerSource ps : sources) {
