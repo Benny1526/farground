@@ -7,7 +7,6 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.Commands;
@@ -21,7 +20,7 @@ public final class FargroundFabric implements ModInitializer {
 		Farground.init();
 
 		// Corner-display status from a server to players who have Farground (see ServerStatus).
-		PayloadTypeRegistry.clientboundPlay().register(ServerStatus.TYPE, ServerStatus.CODEC);
+		FabricCompat.registerStatusPayload();
 		Platform.setStatusSender((player, status) -> {
 			if (ServerPlayNetworking.canSend(player, ServerStatus.TYPE)) ServerPlayNetworking.send(player, status);
 		});

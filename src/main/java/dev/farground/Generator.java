@@ -2,20 +2,15 @@ package dev.farground;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.SectionPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.ChunkResult;
 import net.minecraft.server.level.ChunkTrackingView;
-import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.Ticket;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -26,9 +21,6 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -64,7 +56,7 @@ public final class Generator {
 
 	private static ChunkStatus lookupStatus(String... names) {
 		for (String n : names) {
-			var s = BuiltInRegistries.CHUNK_STATUS.getOptional(Identifier.withDefaultNamespace(n));
+			var s = GameCompat.chunkStatus(n);
 			if (s.isPresent()) return s.get();
 		}
 		return ChunkStatus.FEATURES;
@@ -159,7 +151,7 @@ public final class Generator {
 		this.limit = cfg.maxConcurrent;
 		this.fpsLimit = cfg.maxConcurrent;
 		this.radiusNow = cfg.radiusChunks;
-		this.useVoxy = !serverMode && Platform.isModLoaded("voxy");
+		this.useVoxy = VoxyBridge.SUPPORTED && !serverMode && Platform.isModLoaded("voxy");
 		this.useDh = Platform.isModLoaded("distanthorizons");
 		refreshRadius();
 		checkC2me();
@@ -195,7 +187,7 @@ public final class Generator {
 	/** True if at least one LOD mod is installed to receive what Farground generates. */
 	public static boolean anyLodModInstalled(boolean serverMode) {
 		return Platform.isModLoaded("distanthorizons")
-				|| (serverMode ? Platform.isModLoaded("voxyserver") : Platform.isModLoaded("voxy"));
+				|| (VoxyBridge.SUPPORTED && Platform.isModLoaded(serverMode ? "voxyserver" : "voxy"));
 	}
 
 	/** "Voxy", "Distant Horizons" or "Voxy and Distant Horizons", for messages. */
@@ -220,7 +212,7 @@ public final class Generator {
 
 	private DimState dim(ServerLevel level) {
 		return dims.computeIfAbsent(level.dimension(), key -> {
-			String name = key.identifier().toString().replace(':', '_').replace('/', '_');
+			String name = GameCompat.name(key).replace(':', '_').replace('/', '_');
 			Path file = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("farground").resolve(name + ".bin");
 			return new DimState(file);
 		});
@@ -718,7 +710,7 @@ public final class Generator {
 			int d = Math.max(Math.abs(cx - centerX), Math.abs(cz - centerZ));
 			boolean full = serverMode || forceFull || d <= fullDetail;
 			if (state.done.isDone(cx, cz, full)) continue;
-			long key = ChunkPos.pack(cx, cz);
+			long key = GameCompat.pack(cx, cz);
 			if (state.pending.contains(key)) {
 				if (track != null) track.add(key);
 				continue;
@@ -734,7 +726,7 @@ public final class Generator {
 		if (!cfg.announceDone) return;
 		// Once per player and dimension each time you open the world. Travelling on and filling
 		// in new land later stays quiet (the corner display shows that).
-		String key = player.getUUID() + "|" + level.dimension().identifier();
+		String key = player.getUUID() + "|" + GameCompat.name(level.dimension());
 		if (!announced.add(key)) return;
 		player.sendSystemMessage(Tr.msg("farground.done", radiusNow));
 	}
@@ -769,7 +761,7 @@ public final class Generator {
 		int[][] points = {{r, 0}, {-r, 0}, {0, r}, {0, -r}, {d, d}, {d, -d}, {-d, d}, {-d, -d}};
 		boolean ok = true;
 		for (int[] p : points) {
-			if (!level.hasChunk(c.x() + p[0], c.z() + p[1])) {
+			if (!level.hasChunk(GameCompat.x(c) + p[0], GameCompat.z(c) + p[1])) {
 				ok = false;
 				break;
 			}
@@ -786,7 +778,7 @@ public final class Generator {
 	private Spiral spiralFor(ServerPlayer player, ServerLevel level, int viewDistance) {
 		UUID uuid = player.getUUID();
 		ChunkPos pos = player.chunkPosition();
-		int cx = pos.x(), cz = pos.z();
+		int cx = GameCompat.x(pos), cz = GameCompat.z(pos);
 		// Flying fast: centre the search on where you will be in a few seconds.
 		double[] v = velocity.get(uuid);
 		if (cfg.flyAhead && v != null) {
@@ -835,10 +827,11 @@ public final class Generator {
 
 	private void rememberPlace(ServerPlayer p) {
 		ChunkPos c = p.chunkPosition();
+		int cx = GameCompat.x(c), cz = GameCompat.z(c);
 		Place old = lastPlaces.get(p.getUUID());
-		if (old != null && old.dim() == p.level().dimension() && old.x() == c.x() && old.z() == c.z()) return;
+		if (old != null && old.dim() == p.level().dimension() && old.x() == cx && old.z() == cz) return;
 		lastPlaces.remove(p.getUUID()); // re-insert at the end: most recently seen
-		lastPlaces.put(p.getUUID(), new Place(p.getUUID(), p.level().dimension(), c.x(), c.z()));
+		lastPlaces.put(p.getUUID(), new Place(p.getUUID(), p.level().dimension(), cx, cz));
 		while (lastPlaces.size() > MAX_PLACES) lastPlaces.remove(lastPlaces.keySet().iterator().next());
 		lastPlacesDirty = true;
 	}
@@ -857,8 +850,8 @@ public final class Generator {
 	/** Spawn, then where each player was last (most recent first), skipping places close to one already listed. */
 	private List<Place> emptyCenters() {
 		List<Place> out = new ArrayList<>();
-		var spawn = server.overworld().getRespawnData();
-		out.add(new Place(SPAWN_ID, spawn.dimension(), spawn.pos().getX() >> 4, spawn.pos().getZ() >> 4));
+		var spawn = GameCompat.spawn(server);
+		out.add(new Place(SPAWN_ID, spawn.dim(), spawn.chunkX(), spawn.chunkZ()));
 		List<Place> recent = new ArrayList<>(lastPlaces.values());
 		for (int i = recent.size() - 1; i >= 0; i--) {
 			Place p = recent.get(i);
@@ -924,7 +917,7 @@ public final class Generator {
 				String[] t = line.trim().split(" ");
 				if (t.length != 4) continue;
 				try {
-					ResourceKey<Level> dim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.parse(t[1]));
+					ResourceKey<Level> dim = GameCompat.dimension(t[1]);
 					UUID id = UUID.fromString(t[0]);
 					lastPlaces.put(id, new Place(id, dim, Integer.parseInt(t[2]), Integer.parseInt(t[3])));
 				} catch (RuntimeException e) {
@@ -943,7 +936,7 @@ public final class Generator {
 			Files.createDirectories(f.getParent());
 			StringBuilder sb = new StringBuilder();
 			for (Place p : lastPlaces.values()) {
-				sb.append(p.id()).append(' ').append(p.dim().identifier()).append(' ').append(p.x()).append(' ').append(p.z()).append('\n');
+				sb.append(p.id()).append(' ').append(GameCompat.name(p.dim())).append(' ').append(p.x()).append(' ').append(p.z()).append('\n');
 			}
 			Files.writeString(f, sb);
 			lastPlacesDirty = false;
@@ -977,51 +970,13 @@ public final class Generator {
 	// Requesting and finishing chunks
 	// =====================================================================================
 
-	/** Loading-only ticket (no ticking). Times out on its own as a safety net. */
-	private static final TicketType TICKET = new TicketType(20 * 60, TicketType.FLAG_LOADING);
-	private static final int FULL_LEVEL = ChunkLevel.byStatus(FullChunkStatus.FULL);
-
-	private record Held(int releaseTick, ServerChunkCache chunks, ChunkPos pos, int radius) {}
+	private record Held(int releaseTick, ServerChunkCache chunks, ChunkPos pos, int ticketLevel) {}
 	private final ArrayDeque<Held> held = new ArrayDeque<>();
 
 	private void releaseHeld(boolean all) {
 		while (!held.isEmpty() && (all || held.peekFirst().releaseTick() <= ticks)) {
 			Held h = held.pollFirst();
-			h.chunks().removeTicketWithRadius(TICKET, h.pos(), h.radius());
-		}
-	}
-
-	/**
-	 * ServerChunkCache.getChunkFutureMainThread: the non-blocking request. The public
-	 * getChunkFuture() blocks the server thread until the chunk is done when called from it;
-	 * this is the private method it wraps, which only schedules the work.
-	 *
-	 * Called through a method handle instead of an access widener. Widening it meant Loom had to
-	 * rewrite the Minecraft jar on every fresh build, which on-access antivirus scanners (seen
-	 * with Bitdefender) block by holding the new jar open. A handle costs about the same as a
-	 * direct call. Minecraft 26.x runs with its real names on both loaders, so the name holds.
-	 */
-	private static final MethodHandle CHUNK_FUTURE;
-	static {
-		try {
-			Method m = ServerChunkCache.class.getDeclaredMethod("getChunkFutureMainThread",
-					int.class, int.class, ChunkStatus.class, boolean.class);
-			m.setAccessible(true);
-			CHUNK_FUTURE = MethodHandles.lookup().unreflect(m);
-		} catch (ReflectiveOperationException | RuntimeException e) {
-			throw new IllegalStateException("Farground needs ServerChunkCache.getChunkFutureMainThread(int, int, ChunkStatus, boolean),"
-					+ " which this Minecraft version doesn't have. Farground needs an update for it.", e);
-		}
-	}
-
-	@SuppressWarnings("unchecked")
-	private static CompletableFuture<ChunkResult<ChunkAccess>> chunkFuture(ServerChunkCache chunks, int cx, int cz, ChunkStatus target) {
-		try {
-			return (CompletableFuture<ChunkResult<ChunkAccess>>) CHUNK_FUTURE.invokeExact(chunks, cx, cz, target, true);
-		} catch (RuntimeException | Error e) {
-			throw e;
-		} catch (Throwable t) {
-			throw new RuntimeException(t); // it declares no checked exceptions
+			GameCompat.removeTicket(h.chunks(), h.pos(), h.ticketLevel());
 		}
 	}
 
@@ -1038,18 +993,18 @@ public final class Generator {
 		ChunkPos pos = new ChunkPos(cx, cz);
 		var chunks = level.getChunkSource();
 		// Our own ticket keeps the chunk loading until we are done with it.
-		chunks.addTicket(new Ticket(TICKET, ticketLevel), pos);
-		// Schedules the work and returns without blocking the server (see CHUNK_FUTURE).
+		GameCompat.addTicket(chunks, pos, ticketLevel);
+		// Schedules the work and returns without blocking the server (see GameCompat.chunkFuture).
 		CompletableFuture<ChunkResult<ChunkAccess>> future;
 		try {
-			future = chunkFuture(chunks, cx, cz, target);
+			future = GameCompat.chunkFuture(chunks, cx, cz, target);
 		} catch (RuntimeException e) {
 			// Couldn't even ask (another mod's generator threw right away): undo, so this
 			// request doesn't count as "in progress" forever and slowly block all generation.
 			state.pending.remove(key);
 			inFlight--;
 			failed++;
-			chunks.removeTicketWithRadius(TICKET, pos, FULL_LEVEL - ticketLevel);
+			GameCompat.removeTicket(chunks, pos, ticketLevel);
 			Farground.LOG.warn("Could not request chunk {} {}", cx, cz, e);
 			return;
 		}
@@ -1059,9 +1014,9 @@ public final class Generator {
 					finish(level, state, cx, cz, key, full, farTerrain, result, error);
 				} finally {
 					if (cfg.holdTicks > 0) {
-						held.add(new Held(ticks + cfg.holdTicks, chunks, pos, FULL_LEVEL - ticketLevel));
+						held.add(new Held(ticks + cfg.holdTicks, chunks, pos, ticketLevel));
 					} else {
-						chunks.removeTicketWithRadius(TICKET, pos, FULL_LEVEL - ticketLevel);
+						GameCompat.removeTicket(chunks, pos, ticketLevel);
 					}
 				}
 			};
@@ -1095,7 +1050,7 @@ public final class Generator {
 			lastDoneNanos = System.nanoTime();
 			// Don't write far terrain-only chunks to disk (see skipSaving).
 			if (farTerrain && !cfg.saveFarTerrain && skipSaving(level, state, chunk, cx, cz)) {
-				chunk.tryMarkSaved();
+				GameCompat.markSaved(chunk);
 				state.stale.add(cx, cz); // an early copy of it may already be on disk
 			}
 			if (generated % 2000 == 0) {
@@ -1114,18 +1069,17 @@ public final class Generator {
 	 * re-created exactly the same if anyone goes there. Trees and other decorations spill into
 	 * the neighbouring chunks, so a chunk is always saved when it, or any chunk next to it, has
 	 * been decorated (otherwise the parts of a neighbour's trees inside it would be lost). If a
-	 * neighbour gets decorated later, its trees mark this chunk as changed again, and Minecraft
-	 * saves it after all.
+	 * neighbour gets decorated later, NeighbourSaves marks this chunk as changed again, and
+	 * Minecraft saves it after all.
 	 */
 	private static boolean skipSaving(ServerLevel level, DimState state, ChunkAccess chunk, int cx, int cz) {
 		if (chunk instanceof LevelChunk || chunk.getPersistedStatus().isOrAfter(ChunkStatus.FEATURES)) return false;
-		var chunkMap = level.getChunkSource().chunkMap;
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = -1; dz <= 1; dz++) {
 				if (dx == 0 && dz == 0) continue;
 				int nx = cx + dx, nz = cz + dz;
 				if (state.done.isDone(nx, nz, true)) return false;
-				var holder = chunkMap.getUpdatingChunkIfPresent(ChunkPos.pack(nx, nz));
+				var holder = GameCompat.holder(level, nx, nz);
 				if (holder == null) continue;
 				ChunkStatus s = holder.getLatestStatus();
 				if (s != null && s.isOrAfter(ChunkStatus.FEATURES)) return false;
@@ -1170,7 +1124,7 @@ public final class Generator {
 		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
 			if (p.level() != level) continue;
 			ChunkPos at = p.chunkPosition();
-			if (Math.max(Math.abs(cx - at.x()), Math.abs(cz - at.z())) <= keepNear) return StaleAction.KEEP;
+			if (Math.max(Math.abs(cx - GameCompat.x(at)), Math.abs(cz - GameCompat.z(at))) <= keepNear) return StaleAction.KEEP;
 			Spiral s = spirals.get(p.getUUID());
 			if (s == null || spiralDims.get(p.getUUID()) != level.dimension()) continue;
 			anySpiral = true;
@@ -1192,7 +1146,7 @@ public final class Generator {
 		chunkMap.read(pos).whenComplete((tag, error) -> server.execute(() -> {
 			state.stale.reading--;
 			if (stopped || error != null || tag.isEmpty()) return;
-			if (!StaleChunks.earlyStage(tag.get().getStringOr("Status", "minecraft:full"))) return;
+			if (!StaleChunks.earlyStage(GameCompat.string(tag.get(), "Status", "minecraft:full"))) return;
 			if (!safeToRemove(level, state, cx, cz)) return;
 			chunkMap.write(pos, (net.minecraft.nbt.CompoundTag) null);
 			state.stale.removed++;
@@ -1202,10 +1156,9 @@ public final class Generator {
 	private static boolean safeToRemove(ServerLevel level, DimState state, int cx, int cz) {
 		int r = STRUCTURE_REACH;
 		if (state.done.anyFullInSquare(cx - r, cz - r, cx + r, cz + r)) return false;
-		var chunkMap = level.getChunkSource().chunkMap;
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = -1; dz <= 1; dz++) {
-				var holder = chunkMap.getUpdatingChunkIfPresent(ChunkPos.pack(cx + dx, cz + dz));
+				var holder = GameCompat.holder(level, cx + dx, cz + dz);
 				if (holder == null) continue;
 				ChunkStatus s = holder.getLatestStatus();
 				if (s != null && s.isOrAfter(ChunkStatus.FEATURES)) return false;
@@ -1371,7 +1324,7 @@ public final class Generator {
 			}
 			Files.createDirectories(f.getParent());
 			StringBuilder sb = new StringBuilder();
-			for (AreaJob j : areas) sb.append(j.dim.identifier()).append(' ').append(j.x).append(' ').append(j.z).append(' ').append(j.radius).append('\n');
+			for (AreaJob j : areas) sb.append(GameCompat.name(j.dim)).append(' ').append(j.x).append(' ').append(j.z).append(' ').append(j.radius).append('\n');
 			Files.writeString(f, sb);
 		} catch (Exception e) {
 			Farground.LOG.warn("Could not save {}", f, e);
@@ -1386,7 +1339,7 @@ public final class Generator {
 				String[] t = line.trim().split(" ");
 				if (t.length != 4) continue;
 				try {
-					ResourceKey<Level> dim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, Identifier.parse(t[0]));
+					ResourceKey<Level> dim = GameCompat.dimension(t[0]);
 					areas.addLast(new AreaJob(dim, Integer.parseInt(t[1]), Integer.parseInt(t[2]), Integer.parseInt(t[3])));
 				} catch (RuntimeException e) {
 					// skip a damaged line
@@ -1417,14 +1370,14 @@ public final class Generator {
 				if (++state.lodCheckTries >= 60) {
 					state.lodChecked = true;
 					Farground.LOG.info("Voxy's storage for {} isn't in {}; can't tell if it gets replaced",
-							level.dimension().identifier(), dir.resolve("storage"));
+							GameCompat.name(level.dimension()), dir.resolve("storage"));
 				}
 				return;
 			}
 			state.lodChecked = true;
 			if (r == LodStorageId.Result.REPLACED && state.done.count() > 0) {
 				Farground.LOG.info("Voxy's storage for {} is new or was replaced since Farground last ran; forgetting"
-						+ " the {} chunks it had sent so the distant terrain gets built again", level.dimension().identifier(), state.done.count());
+						+ " the {} chunks it had sent so the distant terrain gets built again", GameCompat.name(level.dimension()), state.done.count());
 				state.done.clear();
 				state.done.saveIfDirty();
 				settled = false;
@@ -1432,7 +1385,7 @@ public final class Generator {
 			}
 		} catch (Exception e) {
 			state.lodChecked = true;
-			Farground.LOG.warn("Could not check Voxy's storage for {}", level.dimension().identifier(), e);
+			Farground.LOG.warn("Could not check Voxy's storage for {}", GameCompat.name(level.dimension()), e);
 		}
 	}
 
@@ -1487,7 +1440,10 @@ public final class Generator {
 			int before = inFlight;
 			long t0 = System.nanoTime();
 			long deadline = t0 + 15_000_000_000L;
-			server.managedBlock(() -> inFlight <= 0 || System.nanoTime() > deadline);
+			server.managedBlock(() -> {
+				GameCompat.workOnChunks(server);
+				return inFlight <= 0 || System.nanoTime() > deadline;
+			});
 			Farground.LOG.info("Waited {} ms for {} chunks in progress to finish before closing ({} left)",
 					(System.nanoTime() - t0) / 1_000_000, before, inFlight);
 		}
@@ -1497,7 +1453,7 @@ public final class Generator {
 			StaleChunks q = e.getValue().stale;
 			if (q.removed > 0 || !q.isEmpty()) {
 				Farground.LOG.info("{}: removed {} out-of-date far chunks from disk, {} still waiting",
-						e.getKey().identifier(), q.removed, q.size());
+						GameCompat.name(e.getKey()), q.removed, q.size());
 			}
 		}
 		if (useDh) DhBridge.reset();

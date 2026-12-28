@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.2
+- **Trees at the edge of the full-detail area stay whole.** Farground tells Minecraft not to save
+  far chunks that only have the land shape. If the chunk next to one got its trees while it was
+  still loaded, the parts of those trees that reach into it could be lost, because Minecraft
+  doesn't mark a chunk as changed when a neighbour's trees grow into it. Farground now marks it
+  itself, so those chunks are saved. This affected 26.3 and 26.4 and needed unlucky timing, for
+  example moving on while land near the edge was still filling in. Trees that were already cut
+  off stay that way.
+- **Minecraft 1.21.1**, on Fabric with Distant Horizons. Voxy has no 1.21.1 version. There is no
+  NeoForge version for it yet.
+
 ## 2.0.1
 - **`/farground` works from chat on a server.** With Farground installed in your game, typing
   `/farground` on a server only answered "Farground only runs in singleplayer or when you host

@@ -17,6 +17,7 @@ or a file attached to an issue both work.
 ## Building
 You need Java 25. Fabric:
 ```
+gradlew build -Pmc=1.21.1
 gradlew build -Pmc=26.2
 gradlew build -Pmc=26.3
 gradlew build -Pmc=26.4
@@ -42,12 +43,14 @@ $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=$env:USERPROFILE\.gradle\soc
   Shared code talks to the loader through `Platform`.
 - `src/mc26.2/`, `src/mc26.3/` and `src/mc26.4/`: code and mixins for one Minecraft version only. Both builds add
   the folder for the version being built (NeoForge also has its own `neoforge/src/mc*/`). Each has its own `farground.mixins.json`.
+- `src/mc26/`: what every 26.x version shares but 1.21.1 does differently, mostly in `GameCompat`.
+  `src/mc1.21.1/` has its own copy of those classes (Fabric only, no Voxy).
 - `versions/<mc>.properties` and `neoforge/versions/<mc>.properties`: library versions per
   Minecraft version.
 
 ## Pull requests
 - Keep a pull request to one change; small ones get reviewed faster.
-- Make sure both Minecraft versions build, and NeoForge too if you changed shared code.
+- Make sure every Minecraft version builds, and NeoForge too if you changed shared code.
 - Say how you tested it in-game (version, loader, LOD mod), or that you didn't.
 - Add a line to `CHANGELOG.md` if players would notice the change, and put new messages in
   `en_us.json` rather than in the code.

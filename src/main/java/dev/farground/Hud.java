@@ -1,20 +1,22 @@
 package dev.farground;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.Font;
 
 /** A small "Farground 42% · 95/s · ~1h 20m left" line in a corner of the screen. */
 public final class Hud {
 	private static final int MARGIN = 4;
 	private static final int PAD = 3;
 
-	/** Up to 26.3 the HUD callback also gets the frame time, which isn't used here. */
-	public void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) {
-		extractRenderState(g);
+	/** The drawing calls this needs. Minecraft's own class for them differs per version (see HudCanvas). */
+	public interface Canvas {
+		int width();
+		int height();
+		void fill(int x0, int y0, int x1, int y1, int color);
+		void text(Font font, String text, int x, int y, int color);
 	}
 
-	public void extractRenderState(GuiGraphicsExtractor g) {
+	public void draw(Canvas g) {
 		FrameStats.frame(); // called every frame: feeds the stutter detector
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return; // (HUD elements are skipped entirely while F1 hides the GUI)
@@ -50,7 +52,7 @@ public final class Hud {
 		var font = mc.font;
 		int w = font.width(text) + PAD * 2;
 		int h = font.lineHeight + PAD * 2 - 1;
-		int sw = g.guiWidth(), sh = g.guiHeight();
+		int sw = g.width(), sh = g.height();
 		int x = switch (cfg.hudCorner) {
 			case TOP_LEFT, BOTTOM_LEFT -> MARGIN;
 			case TOP_RIGHT, BOTTOM_RIGHT -> sw - w - MARGIN;
@@ -60,6 +62,6 @@ public final class Hud {
 			case BOTTOM_LEFT, BOTTOM_RIGHT -> sh - h - MARGIN;
 		};
 		g.fill(x, y, x + w, y + h, 0x80000000);
-		g.text(font, text, x + PAD, y + PAD, 0xFFFFFFFF, false);
+		g.text(font, text, x + PAD, y + PAD, 0xFFFFFFFF);
 	}
 }

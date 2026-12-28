@@ -128,7 +128,7 @@ final class DhBridge {
 		IDhApiLevelWrapper cached = wrappers.get(level);
 		if (cached != null) return cached;
 		try {
-			String name = level.dimension().identifier().toString();
+			String name = GameCompat.name(level.dimension());
 			for (IDhApiLevelWrapper w : DhApi.Delayed.worldProxy.getAllLoadedLevelWrappers()) {
 				if (w.getLevelType() == EDhApiLevelType.SERVER_LEVEL && name.equals(w.getDimensionName())) {
 					wrappers.put(level, w);

@@ -41,8 +41,10 @@ body:
     attributes:
       label: Minecraft version
       options:
+        - "26.4"
         - "26.3"
         - "26.2"
+        - "1.21.1"
         - Other (say which below)
     validations:
       required: true

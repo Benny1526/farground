@@ -210,7 +210,7 @@ public final class Pruner {
 			try (InputStream in = v.wrap(new ByteArrayInputStream(file, offset + 5, length - 1));
 			     DataInputStream din = new DataInputStream(in)) {
 				CompoundTag tag = NbtIo.read(din, NbtAccounter.unlimitedHeap());
-				return tag.getStringOr("Status", "minecraft:full");
+				return GameCompat.string(tag, "Status", "minecraft:full");
 			}
 		} catch (Exception e) {
 			return "EXTERNAL"; // unreadable: treat as untouchable

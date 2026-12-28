@@ -1,6 +1,7 @@
 package dev.farground.neoforge;
 
 import dev.farground.Hud;
+import dev.farground.HudCanvas;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
@@ -11,6 +12,6 @@ final class HudHook {
 
 	static void register(IEventBus modBus, Hud hud) {
 		modBus.addListener((RegisterHudLayersEvent e) ->
-				e.registerAboveAll(Identifier.fromNamespaceAndPath("farground", "status"), hud::extractRenderState));
+				e.registerAboveAll(Identifier.fromNamespaceAndPath("farground", "status"), new HudCanvas.Layer(hud)::extractRenderState));
 	}
 }

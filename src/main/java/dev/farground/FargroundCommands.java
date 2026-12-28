@@ -5,7 +5,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 
@@ -150,7 +149,7 @@ public final class FargroundCommands {
 
 	public static LiteralArgumentBuilder<CommandSourceStack> serverTree() {
 		return literal("farground")
-				.requires(Commands.hasPermission(McCompat.GAMEMASTERS))
+				.requires(GameCompat.operators())
 				.executes(FargroundCommands::serverStatus)
 				.then(literal("status").executes(FargroundCommands::serverStatus))
 				.then(literal("pause").executes(c -> run(c, g -> { g.paused = true; return tr("farground.cmd.paused"); })))

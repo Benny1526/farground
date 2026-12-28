@@ -7,22 +7,24 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $versions = @('26.2', '26.3', '26.4')
+$fabricOnly = @('1.21.1')
 $modVersion = (Select-String -Path 'gradle.properties' -Pattern '^version=(.+)$').Matches[0].Groups[1].Value.Trim()
-Write-Host "Building Farground $modVersion for Minecraft $($versions -join ', ')"
+Write-Host "Building Farground $modVersion for Minecraft $(($versions + $fabricOnly) -join ', ')"
 
-foreach ($mc in $versions) {
+foreach ($mc in $versions + $fabricOnly) {
 	Write-Host "`n== Fabric $mc"
 	& .\gradlew.bat build "-Pmc=$mc"
 	if ($LASTEXITCODE -ne 0) { throw "Fabric build for $mc failed" }
 
+	if ($mc -in $fabricOnly) { continue }
 	Write-Host "`n== NeoForge $mc"
 	& .\gradlew.bat -p neoforge build "-Pmc=$mc"
 	if ($LASTEXITCODE -ne 0) { throw "NeoForge build for $mc failed" }
 }
 
-$jars = foreach ($mc in $versions) {
+$jars = foreach ($mc in $versions + $fabricOnly) {
 	"build\libs\farground-$modVersion+$mc.jar"
-	"neoforge\build\libs\farground-neoforge-$modVersion+$mc.jar"
+	if ($mc -notin $fabricOnly) { "neoforge\build\libs\farground-neoforge-$modVersion+$mc.jar" }
 }
 foreach ($j in $jars) {
 	if (-not (Test-Path $j)) { throw "Expected $j after the build, but it isn't there" }

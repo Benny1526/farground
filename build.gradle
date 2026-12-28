@@ -1,8 +1,9 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 }
 
-// Load the library versions for the chosen Minecraft version (-Pmc=26.2 or -Pmc=26.3).
+// Load the library versions for the chosen Minecraft version (for example -Pmc=26.4 or -Pmc=1.21.1).
 def mcTarget = project.property('mc').toString()
 def versionFile = file("versions/${mcTarget}.properties")
 if (!versionFile.exists()) {
@@ -12,6 +13,12 @@ def v = new Properties()
 versionFile.withInputStream { v.load(it) }
 
 version = "${project.version}+${mcTarget}"
+
+// Minecraft 26.x comes with its real names. Older versions are obfuscated, so there the Loom
+// variant that remaps the game and the mods is needed, and mods are added with mod* configurations.
+def is26 = mcTarget.startsWith('26.')
+apply plugin: is26 ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+def javaVersion = v.java_version as int
 
 loom {
 	// No access widener, and none of the dependencies' access wideners or injected interfaces:
@@ -26,10 +33,14 @@ loom {
 base.archivesName = 'farground'
 
 // Code and mixins that only exist for one Minecraft version (src/mc26.3: batched biome climate,
-// which uses an API 26.2 doesn't have). The NeoForge build adds the same folders.
+// which uses an API 26.2 doesn't have), and src/mc26 for everything all 26.x versions share.
+// The NeoForge build adds the same folders.
 sourceSets {
 	main {
-		java { srcDir "src/mc${mcTarget}/java" }
+		java {
+			srcDir "src/mc${mcTarget}/java"
+			if (is26) srcDir 'src/mc26/java'
+		}
 		resources { srcDir "src/mc${mcTarget}/resources" }
 	}
 }
@@ -50,27 +61,33 @@ repositories {
 
 dependencies {
 	minecraft "com.mojang:minecraft:${v.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${v.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${v.fabric_api_version}"
+	if (!is26) mappings loom.officialMojangMappings()
+	def mod = is26 ? 'implementation' : 'modImplementation'
+	def modCompileOnly = is26 ? 'compileOnly' : 'modCompileOnly'
+	def modLocalRuntime = is26 ? 'localRuntime' : 'modLocalRuntime'
+	add mod, "net.fabricmc:fabric-loader:${v.loader_version}"
+	add mod, "net.fabricmc.fabric-api:fabric-api:${v.fabric_api_version}"
 
 	// Only compiled against; never bundled into our jar. Voxy and Distant Horizons are each
 	// optional (Farground needs at least one of them). Mod Menu and Cloth Config are optional
 	// at runtime (they only power the settings screen).
-	compileOnly "maven.modrinth:voxy:${v.voxy_version}"
-	compileOnly "maven.modrinth:modmenu:${v.modmenu_version}"
-	compileOnly "maven.modrinth:cloth-config:${v.cloth_version}"
-	compileOnly "maven.modrinth:distanthorizons:${v.dh_version}"
+	// Voxy has no 1.21.1 version, so that build leaves it out.
+	if (v.voxy_version) add modCompileOnly, "maven.modrinth:voxy:${v.voxy_version}"
+	add modCompileOnly, "maven.modrinth:modmenu:${v.modmenu_version}"
+	add modCompileOnly, "maven.modrinth:cloth-config:${v.cloth_version}"
+	add modCompileOnly, "maven.modrinth:distanthorizons:${v.dh_version}"
 
 	// Only used by `gradlew runClient` for testing. Pass -PnoDevMods to test with
 	// your own jars in run/mods instead.
 	if (!project.hasProperty('noDevMods')) {
-		localRuntime "maven.modrinth:voxy:${v.voxy_version}"
-		localRuntime "maven.modrinth:sodium:${v.sodium_version}"
+		if (v.voxy_version) add modLocalRuntime, "maven.modrinth:voxy:${v.voxy_version}"
+		else add modLocalRuntime, "maven.modrinth:distanthorizons:${v.dh_version}"
+		add modLocalRuntime, "maven.modrinth:sodium:${v.sodium_version}"
 	}
 }
 
 processResources {
-	def props = [version: project.version, minecraft_range: v.minecraft_range]
+	def props = [version: project.version, minecraft_range: v.minecraft_range, java_version: v.java_version]
 	inputs.properties props
 
 	filesMatching("fabric.mod.json") {
@@ -79,13 +96,13 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = javaVersion
 	it.options.encoding = 'UTF-8'
 }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	sourceCompatibility = JavaVersion.toVersion(javaVersion)
+	targetCompatibility = JavaVersion.toVersion(javaVersion)
 }
 
 jar {

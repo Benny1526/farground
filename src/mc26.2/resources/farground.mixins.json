@@ -4,6 +4,7 @@
 	"package": "dev.farground.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"ChunkGeneratorMixin",
 		"MinecraftServerAccess"
 	],
 	"injectors": {

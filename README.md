@@ -1,6 +1,6 @@
 # Farground
 
-A Fabric and NeoForge mod for Minecraft 26.2, 26.3 and 26.4 that fills in distant terrain for
+A Fabric and NeoForge mod for Minecraft 26.2, 26.3 and 26.4 (and 1.21.1 on Fabric) that fills in distant terrain for
 [Voxy](https://modrinth.com/mod/voxy) or [Distant Horizons](https://modrinth.com/mod/distanthorizons)
 in the background, nearest first, while staying out of your way. Works in singleplayer, when
 hosting a LAN world, and on dedicated servers.
@@ -12,16 +12,21 @@ hosting a LAN world, and on dedicated servers.
 **Fabric**
 | | 26.2 | 26.3 | 26.4 |
 |---|---|---|---|
-| Jar | `farground-2.0.1+26.2.jar` | `farground-2.0.1+26.3.jar` | `farground-2.0.1+26.4.jar` |
+| Jar | `farground-2.0.2+26.2.jar` | `farground-2.0.2+26.3.jar` | `farground-2.0.2+26.4.jar` |
 | Fabric Loader | 0.18+ | 0.18+ | 0.20.1+ |
 | LOD mod (one or both) | Voxy 0.2.19-beta, or Distant Horizons 3.3.3 | Voxy 0.2.20-beta, or Distant Horizons 3.3.4 (tested) | Distant Horizons 3.4.1 (tested; Voxy has no 26.4 version yet) |
 | Optional | Mod Menu + Cloth Config (settings screen) | same | same |
 | Dedicated server | Distant Horizons, or Voxy Server (+ Voxy, Sodium) | same | Distant Horizons |
 
+**Minecraft 1.21.1** (Fabric only): `farground-2.0.2+1.21.1.jar`, Java 21+, Fabric Loader 0.18+,
+Fabric API and Distant Horizons 3.4.1+ (tested with 3.5.0). Voxy has no 1.21.1 version. Mod Menu +
+Cloth Config are optional, for the settings screen. Tested in singleplayer; not yet on a
+dedicated server.
+
 **NeoForge**
 | | 26.2 | 26.3 | 26.4 |
 |---|---|---|---|
-| Jar | `farground-neoforge-2.0.1+26.2.jar` | `farground-neoforge-2.0.1+26.3.jar` | `farground-neoforge-2.0.1+26.4.jar` |
+| Jar | `farground-neoforge-2.0.2+26.2.jar` | `farground-neoforge-2.0.2+26.3.jar` | `farground-neoforge-2.0.2+26.4.jar` |
 | NeoForge | 26.2.0.93+ | 26.3.0.99+ (tested) | 26.4.0.10-beta+ (tested with 26.4.0.34-beta) |
 | LOD mod | Distant Horizons 3.3.3 | Distant Horizons 3.3.4 (tested) | Distant Horizons 3.4.1 (tested) |
 | Optional | Cloth Config (settings screen, under Mods → Farground → Config) | same | same |
@@ -214,6 +219,7 @@ running it in an old world imports that terrain into Voxy too.
 ## Building
 Fabric:
 ```
+gradlew build -Pmc=1.21.1
 gradlew build -Pmc=26.2
 gradlew build -Pmc=26.3
 gradlew build -Pmc=26.4
@@ -228,7 +234,8 @@ The jars end up in `build/libs/` and `neoforge/build/libs/`. Library versions fo
 Minecraft version are in `versions/<mc>.properties` and `neoforge/versions/<mc>.properties`.
 Code that only one loader needs goes in `src/main/java/dev/farground/fabric/` or
 `neoforge/src/`; everything else talks to the loader through `Platform`. Code and mixins for one
-Minecraft version only go in `src/mc<version>/` (both builds add it). More in
+Minecraft version only go in `src/mc<version>/` (both builds add it), and what all 26.x versions
+share but 1.21.1 does differently in `src/mc26/`. More in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 If Gradle fails with "Unable to establish loopback connection" on Windows, point Java's local

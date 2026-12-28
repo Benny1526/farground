@@ -3,7 +3,6 @@ package dev.farground;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 
 /**
  * What the corner display shows. In singleplayer it is read straight from the generator; on a
@@ -22,7 +21,7 @@ public record ServerStatus(byte state, float progress, float rate, int secondsLe
 	public static final byte WORKING = 0, DONE = 1, PAUSED = 2, BATTERY = 3, MEMORY = 4, AREA = 5, DISK = 6;
 	public static final byte EXTRA_NONE = 0, EXTRA_TUNING = 1, EXTRA_SLOWED = 2, EXTRA_TURBO = 3;
 
-	public static final Type<ServerStatus> TYPE = new Type<>(Identifier.fromNamespaceAndPath("farground", "status"));
+	public static final Type<ServerStatus> TYPE = GameCompat.payloadType("status");
 
 	public static final StreamCodec<FriendlyByteBuf, ServerStatus> CODEC = StreamCodec.of(
 			(buf, s) -> {

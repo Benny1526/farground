@@ -22,6 +22,9 @@ import java.util.Arrays;
 final class VoxyBridge {
 	private VoxyBridge() {}
 
+	/** Whether this Farground build can feed Voxy at all. */
+	static final boolean SUPPORTED = true;
+
 	private static final int QUEUE_LIMIT = 4096;
 
 	/** null when Voxy is ready; otherwise what we are waiting for. */
