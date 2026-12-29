@@ -25,11 +25,12 @@ public record ServerStatus(byte state, float progress, float rate, int secondsLe
 
 	public static final StreamCodec<FriendlyByteBuf, ServerStatus> CODEC = StreamCodec.of(
 			(buf, s) -> {
-				buf.writeByte(s.state);
+				// (int): NeoForge adds a writeByte(byte), and this has to compile the same on both loaders.
+				buf.writeByte((int) s.state);
 				buf.writeFloat(s.progress);
 				buf.writeFloat(s.rate);
 				buf.writeInt(s.secondsLeft);
-				buf.writeByte(s.extra);
+				buf.writeByte((int) s.extra);
 				buf.writeBoolean(s.toppingUp);
 			},
 			buf -> new ServerStatus(buf.readByte(), buf.readFloat(), buf.readFloat(), buf.readInt(), buf.readByte(), buf.readBoolean()));

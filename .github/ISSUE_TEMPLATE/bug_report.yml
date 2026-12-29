@@ -32,7 +32,7 @@ body:
     id: farground-version
     attributes:
       label: Farground version
-      description: From the jar name, for example `farground-2.0.0+26.3.jar`.
+      description: From the jar name, for example `farground-2.0.3+26.3-fabric-neoforge.jar`.
     validations:
       required: true
 
@@ -41,7 +41,7 @@ body:
     attributes:
       label: Minecraft version
       options:
-        - "26.4"
+        - "26.4 / 26.4.1"
         - "26.3"
         - "26.2"
         - "1.21.1"
@@ -65,6 +65,7 @@ body:
       label: LOD mod
       options:
         - label: Voxy
+        - label: Roxy (Minecraft 1.21.1)
         - label: Distant Horizons
 
   - type: dropdown

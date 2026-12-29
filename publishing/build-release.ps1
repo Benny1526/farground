@@ -1,4 +1,5 @@
-# Builds every release jar (Fabric and NeoForge, for each Minecraft version) and puts them in dist/.
+# Builds every release jar (one per Minecraft version; the 26.x ones work on Fabric and NeoForge) and
+# puts them in dist/.
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File publishing\build-release.ps1
 # Stops at the first failed build; dist/ is only touched once all builds have passed.
 
@@ -18,13 +19,15 @@ foreach ($mc in $versions + $fabricOnly) {
 
 	if ($mc -in $fabricOnly) { continue }
 	Write-Host "`n== NeoForge $mc"
-	& .\gradlew.bat -p neoforge build "-Pmc=$mc"
+	& .\gradlew.bat -p neoforge build combinedJar "-Pmc=$mc"
 	if ($LASTEXITCODE -ne 0) { throw "NeoForge build for $mc failed" }
 }
 
 $jars = foreach ($mc in $versions + $fabricOnly) {
-	"build\libs\farground-$modVersion+$mc.jar"
-	if ($mc -notin $fabricOnly) { "neoforge\build\libs\farground-neoforge-$modVersion+$mc.jar" }
+	if ($mc -in $fabricOnly) {
+		Copy-Item "build\libs\farground-$modVersion+$mc.jar" "build\libs\farground-$modVersion+$mc-fabric.jar" -Force
+		"build\libs\farground-$modVersion+$mc-fabric.jar"
+	} else { "neoforge\build\combined\farground-$modVersion+$mc-fabric-neoforge.jar" }
 }
 foreach ($j in $jars) {
 	if (-not (Test-Path $j)) { throw "Expected $j after the build, but it isn't there" }

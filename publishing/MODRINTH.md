@@ -33,8 +33,8 @@ landscape around you, nearest first, while you play, and stays out of your way.
   and follows it when you change your render distance.
 - **In your language.** English, Spanish, Portuguese (Brazil), Russian, German, French,
   Simplified Chinese and Japanese.
-- **Small.** On Fabric it needs only Fabric API plus your LOD mod; on NeoForge, only
-  Distant Horizons.
+- **Small, and one file for both loaders** on 26.2 and newer. All it needs is your LOD mod (plus
+  Fabric API on Fabric, which Distant Horizons already includes).
 
 ## How to use
 Install it next to Voxy or Distant Horizons and open your world. That's it. The corner
@@ -46,23 +46,31 @@ display shows progress and roughly how long is left; `/farground` shows details.
 | `/farground pause` / `resume` | Stop or start |
 | `/farground radius <chunks>` / `auto` | Fixed distance, or match your LOD mod (default) |
 | `/farground area <x> <z> <radius>` | Fill an area at full detail, Chunky-style |
+| `/farground area border` | Fill everything inside the world border |
 | `/farground autotune` | Find the best speed for your PC |
 | `/farground prune` | Free disk space when the world closes |
 
 ## Works with
 - Singleplayer and LAN hosting.
+- [Roxy](https://modrinth.com/mod/roxy) on Minecraft 1.21.1 (Fabric), which runs Voxy there.
 - Dedicated servers with Distant Horizons, or with Voxy and
   [Voxy Server](https://modrinth.com/mod/voxyserver).
+  On a server it keeps going while nobody is online, area jobs carry on after a restart, and
+  players who have Farground see the progress in their corner. Bedrock players through Geyser
+  can join as normal.
 - Existing worlds: chunks you've explored are read from disk, not regenerated.
 - Terrain mods (Terralith, Tectonic, etc.) and structure mods.
 - C2ME, including its faster chunk threads.
 
 ## Versions
-Minecraft 26.2, 26.3 and 26.4, Fabric and NeoForge (on 26.4 with Distant Horizons only: Voxy has no 26.4 version yet). Java 25.
-
-Minecraft 1.21.1, Fabric only, with Distant Horizons 3.4.1+ (Voxy has no 1.21.1 version). Java 21.
-- Fabric: Fabric API, plus Voxy 0.2.19+ or Distant Horizons 3.3.3+.
+**Minecraft 26.2, 26.3, 26.4 and 26.4.1** (Java 25): one file for both Fabric and NeoForge.
+- Fabric: Distant Horizons 3.3.3+ (it already includes Fabric API), or Voxy 0.2.19+ with Fabric API.
+  Voxy has no 26.4 version yet.
 - NeoForge: Distant Horizons 3.3.3+.
+- On 26.4.1, use Distant Horizons 3.5.0 or newer.
+
+**Minecraft 1.21.1** (Java 21): Fabric only.
+- Distant Horizons 3.4.1+, or [Roxy](https://modrinth.com/mod/roxy), which runs Voxy on 1.21.1.
 
 ## Source
 [github.com/Benny1526/farground](https://github.com/Benny1526/farground) (MIT). Bug reports and translations welcome there.

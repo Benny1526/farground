@@ -120,6 +120,36 @@ jar {
 	}
 }
 
+// The release file for 26.x: one jar that works on both loaders. Everything they share is the same in
+// both jars; on top of that come each loader's own classes and description file. Build the Fabric jar
+// first (gradlew build -Pmc=...), or point -PfabricJar=... at it.
+def fabricJar = file(findProperty('fabricJar') ?: "../build/libs/farground-${version}.jar")
+tasks.register('combinedJar', Zip) {
+	description = 'Combines the Fabric and NeoForge jars into one that works on both.'
+	group = 'build'
+	def neoJar = tasks.named('jar').flatMap { it.archiveFile }
+	inputs.files(fabricJar, neoJar)
+	archiveFileName = "farground-${version}-fabric-neoforge.jar"
+	destinationDirectory = layout.buildDirectory.dir('combined')
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE // the first one wins; doFirst checks they are the same
+	from(zipTree(fabricJar)) { include 'META-INF/MANIFEST.MF' }
+	from(zipTree(fabricJar))
+	from(zipTree(neoJar))
+
+	doFirst {
+		if (!fabricJar.exists()) throw new GradleException("Build the Fabric jar first: ${fabricJar} doesn't exist")
+		try (def f = new java.util.zip.ZipFile(fabricJar); def n = new java.util.zip.ZipFile(neoJar.get().asFile)) {
+			def differ = f.entries().toList().findAll { e ->
+				def other = n.getEntry(e.name)
+				!e.directory && other != null && e.name != 'META-INF/MANIFEST.MF'
+						&& !Arrays.equals(f.getInputStream(e).bytes, n.getInputStream(other).bytes)
+			}
+			if (differ) throw new GradleException("These differ between the Fabric and NeoForge jars, so one file can't serve both"
+					+ " (or one of the jars is out of date): ${differ*.name.join(', ')}")
+		}
+	}
+}
+
 // The asset download step asks for Java 21 by default; Minecraft 26.x needs Java 25, so use that.
 tasks.matching { it.name == 'downloadAssets' }.configureEach {
 	it.javaExecutable = javaToolchains.launcherFor {

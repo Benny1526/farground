@@ -151,7 +151,7 @@ public final class Generator {
 		this.limit = cfg.maxConcurrent;
 		this.fpsLimit = cfg.maxConcurrent;
 		this.radiusNow = cfg.radiusChunks;
-		this.useVoxy = VoxyBridge.SUPPORTED && !serverMode && Platform.isModLoaded("voxy");
+		this.useVoxy = !serverMode && Platform.isModLoaded("voxy");
 		this.useDh = Platform.isModLoaded("distanthorizons");
 		refreshRadius();
 		checkC2me();
@@ -187,7 +187,7 @@ public final class Generator {
 	/** True if at least one LOD mod is installed to receive what Farground generates. */
 	public static boolean anyLodModInstalled(boolean serverMode) {
 		return Platform.isModLoaded("distanthorizons")
-				|| (VoxyBridge.SUPPORTED && Platform.isModLoaded(serverMode ? "voxyserver" : "voxy"));
+				|| Platform.isModLoaded(serverMode ? "voxyserver" : "voxy");
 	}
 
 	/** "Voxy", "Distant Horizons" or "Voxy and Distant Horizons", for messages. */

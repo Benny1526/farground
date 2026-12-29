@@ -19,7 +19,9 @@ import net.minecraft.server.level.Ticket;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.lang.invoke.MethodHandle;
@@ -105,6 +107,24 @@ final class GameCompat {
 	/** Makes sure Minecraft saves the chunk when it unloads. */
 	static void markUnsaved(ChunkAccess chunk) {
 		chunk.markUnsaved();
+	}
+
+	static int minSectionY(ChunkAccess chunk) {
+		return chunk.getMinSectionY();
+	}
+
+	static LevelChunkSection copy(LevelChunkSection section) {
+		return section.copy();
+	}
+
+	/** Does full sky light fall straight down through this block? */
+	static boolean lightFallsThrough(BlockState state) {
+		return state.propagatesSkylightDown();
+	}
+
+	/** How much the block dims light that enters it. */
+	static int lightDampening(BlockState state) {
+		return state.getLightDampening();
 	}
 
 	/** While waiting on the server thread: 26.x keeps working on chunks by itself, so nothing to do. */

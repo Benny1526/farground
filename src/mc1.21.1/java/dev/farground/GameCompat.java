@@ -3,6 +3,8 @@ package dev.farground;
 import dev.farground.mixin.ChunkMapAccess;
 import dev.farground.mixin.ServerChunkCacheAccess;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -17,8 +19,13 @@ import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.Comparator;
@@ -102,6 +109,26 @@ final class GameCompat {
 	/** Makes sure Minecraft saves the chunk when it unloads. */
 	static void markUnsaved(ChunkAccess chunk) {
 		chunk.setUnsaved(true);
+	}
+
+	static int minSectionY(ChunkAccess chunk) {
+		return chunk.getMinSection();
+	}
+
+	static LevelChunkSection copy(LevelChunkSection section) {
+		var biomes = section.getBiomes();
+		return new LevelChunkSection(section.getStates().copy(),
+				biomes instanceof PalettedContainer<Holder<Biome>> b ? b.copy() : biomes);
+	}
+
+	/** Does full sky light fall straight down through this block? */
+	static boolean lightFallsThrough(BlockState state) {
+		return state.propagatesSkylightDown(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+	}
+
+	/** How much the block dims light that enters it. */
+	static int lightDampening(BlockState state) {
+		return state.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
 	}
 
 	/**

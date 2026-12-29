@@ -4,7 +4,7 @@
 ## Tested
 <!-- Tick what you tried. Untested is fine to say; just say it. -->
 - [ ] Builds: `gradlew build` with `-Pmc=1.21.1`, `26.2`, `26.3` and `26.4`
-- [ ] NeoForge builds, if shared code changed: `gradlew -p neoforge build -Pmc=26.3`
+- [ ] NeoForge builds, if shared code changed: `gradlew -p neoforge build combinedJar` with `-Pmc=26.2`, `26.3` and `26.4` (after building Fabric)
 - [ ] Tried in-game (which Minecraft version, loader and LOD mod?):
 
 ## Checklist

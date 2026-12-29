@@ -71,8 +71,9 @@ dependencies {
 	// Only compiled against; never bundled into our jar. Voxy and Distant Horizons are each
 	// optional (Farground needs at least one of them). Mod Menu and Cloth Config are optional
 	// at runtime (they only power the settings screen).
-	// Voxy has no 1.21.1 version, so that build leaves it out.
-	if (v.voxy_version) add modCompileOnly, "maven.modrinth:voxy:${v.voxy_version}"
+	// On 1.21.1 it's the 1.21.11 Voxy that Roxy loads there (0.2.16-beta, named by its Modrinth id,
+	// because two files share that version number). Without Roxy it can't run, so not in runClient.
+	add modCompileOnly, "maven.modrinth:voxy:${v.voxy_version}"
 	add modCompileOnly, "maven.modrinth:modmenu:${v.modmenu_version}"
 	add modCompileOnly, "maven.modrinth:cloth-config:${v.cloth_version}"
 	add modCompileOnly, "maven.modrinth:distanthorizons:${v.dh_version}"
@@ -80,7 +81,7 @@ dependencies {
 	// Only used by `gradlew runClient` for testing. Pass -PnoDevMods to test with
 	// your own jars in run/mods instead.
 	if (!project.hasProperty('noDevMods')) {
-		if (v.voxy_version) add modLocalRuntime, "maven.modrinth:voxy:${v.voxy_version}"
+		if (is26) add modLocalRuntime, "maven.modrinth:voxy:${v.voxy_version}"
 		else add modLocalRuntime, "maven.modrinth:distanthorizons:${v.dh_version}"
 		add modLocalRuntime, "maven.modrinth:sodium:${v.sodium_version}"
 	}

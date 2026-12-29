@@ -17,13 +17,11 @@ import java.util.Arrays;
 
 /**
  * Everything that talks to Voxy. Only loaded when Voxy is installed, so Farground also runs
- * without it (for example with only Distant Horizons).
+ * without it (for example with only Distant Horizons). On Minecraft 1.21.1, Voxy only runs through
+ * Roxy, which loads the original Voxy 0.2.16 and translates it; the calls here stay the same.
  */
 final class VoxyBridge {
 	private VoxyBridge() {}
-
-	/** Whether this Farground build can feed Voxy at all. */
-	static final boolean SUPPORTED = true;
 
 	private static final int QUEUE_LIMIT = 4096;
 
@@ -71,7 +69,7 @@ final class VoxyBridge {
 		var skyLight = light.getLayerListener(LightLayer.SKY);
 
 		LevelChunkSection[] sections = chunk.getSections();
-		int minY = chunk.getMinSectionY();
+		int minY = GameCompat.minSectionY(chunk);
 		for (int i = 0; i < sections.length; i++) {
 			LevelChunkSection section = sections[i];
 			if (section == null) continue;
@@ -80,7 +78,7 @@ final class VoxyBridge {
 			DataLayer bl = blockLight.getDataLayerData(pos);
 			DataLayer sl = skyLight.getDataLayerData(pos);
 			// Copies, because Voxy reads them later on its own threads.
-			if (!VoxelIngestService.rawIngest(engine, section.copy(), cx, sy, cz,
+			if (!VoxelIngestService.rawIngest(engine, GameCompat.copy(section), cx, sy, cz,
 					bl == null ? null : bl.copy(), sl == null ? null : sl.copy())) {
 				return false;
 			}
@@ -112,7 +110,7 @@ final class VoxyBridge {
 		if (engine == null) return false;
 
 		LevelChunkSection[] sections = chunk.getSections();
-		int minY = chunk.getMinSectionY();
+		int minY = GameCompat.minSectionY(chunk);
 		SkyEstimate sky = level.dimensionType().hasSkyLight() ? SkyEstimate.of(sections, minY) : null;
 
 		for (int i = 0; i < sections.length; i++) {
@@ -120,7 +118,7 @@ final class VoxyBridge {
 			if (section == null) continue;
 			int sy = minY + i;
 			DataLayer sl = sky == null ? null : sky.layer(sy * 16);
-			if (!VoxelIngestService.rawIngest(engine, section.copy(), cx, sy, cz, null, sl)) {
+			if (!VoxelIngestService.rawIngest(engine, GameCompat.copy(section), cx, sy, cz, null, sl)) {
 				return false;
 			}
 		}
@@ -155,7 +153,7 @@ final class VoxyBridge {
 					if (colTop[col] != bottom - 1) continue;
 					int x = col & 15, z = col >> 4;
 					for (int y = 15; y >= 0; y--) {
-						if (!s.getBlockState(x, y, z).propagatesSkylightDown()) {
+						if (!GameCompat.lightFallsThrough(s.getBlockState(x, y, z))) {
 							colTop[col] = base + y;
 							hi = Math.max(hi, base + y);
 							remaining--;
@@ -254,7 +252,7 @@ final class VoxyBridge {
 			LevelChunkSection s = sections[(y >> 4) - minSectionY];
 			if (s == null || s.hasOnlyAir()) return 0;
 			var state = s.getBlockState(x, y & 15, z);
-			return state.propagatesSkylightDown() ? 0 : Math.min(15, state.getLightDampening());
+			return GameCompat.lightFallsThrough(state) ? 0 : Math.min(15, GameCompat.lightDampening(state));
 		}
 
 		int get(int x, int y, int z) {

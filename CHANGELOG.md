@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.3
+- **Works with [Roxy](https://modrinth.com/mod/roxy) on Minecraft 1.21.1** (Fabric). Roxy runs Voxy
+  on older Minecraft versions; Farground now fills in distant terrain for it, on its own or together
+  with Distant Horizons. Before, Farground only knew Distant Horizons on 1.21.1.
+- **One file for Fabric and NeoForge.** Each 26.x download now works on both loaders (1.21.1 is still
+  Fabric only). On Fabric it still needs Fabric API; Distant Horizons already comes with it, and Voxy
+  needs it as well. Delete the old Farground file when you update: the new one has a different name.
+- **Minecraft 26.4.1**, with Distant Horizons 3.5.0. It uses the 26.4 file.
+- **New logo.**
+
 ## 2.0.2
 - **Trees at the edge of the full-detail area stay whole.** Farground tells Minecraft not to save
   far chunks that only have the land shape. If the chunk next to one got its trees while it was

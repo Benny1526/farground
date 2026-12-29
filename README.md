@@ -1,42 +1,41 @@
 # Farground
 
-A Fabric and NeoForge mod for Minecraft 26.2, 26.3 and 26.4 (and 1.21.1 on Fabric) that fills in distant terrain for
-[Voxy](https://modrinth.com/mod/voxy) or [Distant Horizons](https://modrinth.com/mod/distanthorizons)
-in the background, nearest first, while staying out of your way. Works in singleplayer, when
+A Fabric and NeoForge mod for Minecraft 26.2, 26.3, 26.4 and 26.4.1 (and 1.21.1 on Fabric) that fills in
+distant terrain for [Voxy](https://modrinth.com/mod/voxy), [Roxy](https://modrinth.com/mod/roxy) (1.21.1) or
+[Distant Horizons](https://modrinth.com/mod/distanthorizons) in the background, nearest first, while staying out of your way. Works in singleplayer, when
 hosting a LAN world, and on dedicated servers.
 
 **Download:** [GitHub releases](https://github.com/Benny1526/farground/releases) ·
 [CurseForge](https://www.curseforge.com/projects/1767570) · [Modrinth](https://modrinth.com/mod/farground)
 
 ## Requirements
-**Fabric**
-| | 26.2 | 26.3 | 26.4 |
+Each 26.x file works on both Fabric and NeoForge.
+
+| | 26.2 | 26.3 | 26.4 and 26.4.1 |
 |---|---|---|---|
-| Jar | `farground-2.0.2+26.2.jar` | `farground-2.0.2+26.3.jar` | `farground-2.0.2+26.4.jar` |
+| Jar | `farground-2.0.3+26.2-fabric-neoforge.jar` | `farground-2.0.3+26.3-fabric-neoforge.jar` | `farground-2.0.3+26.4-fabric-neoforge.jar` |
 | Fabric Loader | 0.18+ | 0.18+ | 0.20.1+ |
-| LOD mod (one or both) | Voxy 0.2.19-beta, or Distant Horizons 3.3.3 | Voxy 0.2.20-beta, or Distant Horizons 3.3.4 (tested) | Distant Horizons 3.4.1 (tested; Voxy has no 26.4 version yet) |
-| Optional | Mod Menu + Cloth Config (settings screen) | same | same |
-| Dedicated server | Distant Horizons, or Voxy Server (+ Voxy, Sodium) | same | Distant Horizons |
+| NeoForge | 26.2.0.93+ | 26.3.0.99+ | 26.4.0.10-beta+ |
+| Distant Horizons (both loaders) | 3.3.3+ | 3.3.4+ | 3.4.1+ |
+| Voxy (Fabric only) | 0.2.19-beta | 0.2.20-beta | no 26.4 version yet |
 
-**Minecraft 1.21.1** (Fabric only): `farground-2.0.2+1.21.1.jar`, Java 21+, Fabric Loader 0.18+,
-Fabric API and Distant Horizons 3.4.1+ (tested with 3.5.0). Voxy has no 1.21.1 version. Mod Menu +
-Cloth Config are optional, for the settings screen. Tested in singleplayer; not yet on a
-dedicated server.
+- **Fabric:** needs Distant Horizons or Voxy (or both), and Fabric API. Distant Horizons already comes
+  with Fabric API; with Voxy, install it yourself (Voxy needs it too).
+  Optional: Mod Menu + Cloth Config, for the settings screen.
+- **NeoForge:** needs Distant Horizons. Optional: Cloth Config, for the settings screen (under
+  Mods → Farground → Config).
+- **Dedicated servers:** Distant Horizons on either loader, or on Fabric Voxy Server (+ Voxy, Sodium).
 
-**NeoForge**
-| | 26.2 | 26.3 | 26.4 |
-|---|---|---|---|
-| Jar | `farground-neoforge-2.0.2+26.2.jar` | `farground-neoforge-2.0.2+26.3.jar` | `farground-neoforge-2.0.2+26.4.jar` |
-| NeoForge | 26.2.0.93+ | 26.3.0.99+ (tested) | 26.4.0.10-beta+ (tested with 26.4.0.34-beta) |
-| LOD mod | Distant Horizons 3.3.3 | Distant Horizons 3.3.4 (tested) | Distant Horizons 3.4.1 (tested) |
-| Optional | Cloth Config (settings screen, under Mods → Farground → Config) | same | same |
-| Dedicated server | Distant Horizons | same | same |
+**Minecraft 1.21.1** (Fabric only): `farground-2.0.3+1.21.1-fabric.jar`, Java 21+, Fabric Loader 0.18+,
+Fabric API, and Distant Horizons 3.4.1+ (tested with 3.5.0) or, from Farground 2.0.3,
+[Roxy](https://modrinth.com/mod/roxy) (tested with 0.5.1), which runs Voxy on 1.21.1. Follow Roxy's
+own instructions for the Voxy file it needs and where to put it. Mod Menu + Cloth Config are
+optional, for the settings screen. Tested in singleplayer; not yet on a dedicated server.
 
 Voxy is Fabric-only, so on NeoForge Farground works with Distant Horizons. There is no Forge
 version: no LOD mod runs on Forge for Minecraft 26.x.
 
-Use 26.4, not 26.4.1: Distant Horizons 3.4.1 only runs on 26.4, so Farground has not been
-tested on 26.4.1.
+The 26.4 file also works on 26.4.1, with Distant Horizons 3.5.0 or newer (3.4.1 only runs on 26.4).
 
 Without a LOD mod, Farground stays idle and says so.
 
@@ -230,7 +229,11 @@ gradlew -p neoforge build -Pmc=26.2
 gradlew -p neoforge build -Pmc=26.3
 gradlew -p neoforge build -Pmc=26.4
 ```
-The jars end up in `build/libs/` and `neoforge/build/libs/`. Library versions for each
+The release files for 26.x are both of those in one jar. After building Fabric:
+```
+gradlew -p neoforge combinedJar -Pmc=26.4
+```
+The jars end up in `build/libs/`, `neoforge/build/libs/` and `neoforge/build/combined/`. Library versions for each
 Minecraft version are in `versions/<mc>.properties` and `neoforge/versions/<mc>.properties`.
 Code that only one loader needs goes in `src/main/java/dev/farground/fabric/` or
 `neoforge/src/`; everything else talks to the loader through `Platform`. Code and mixins for one
