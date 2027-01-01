@@ -20,12 +20,15 @@ file('../gradle.properties').withInputStream { root.load(it) }
 version = "${root.getProperty('version')}+${mcTarget}"
 base.archivesName = 'farground-neoforge'
 
+def is26 = mcTarget.startsWith('26.')
+def javaVersion = (v.java_version ?: '25') as int
+
 sourceSets {
 	main {
 		java {
 			srcDir '../src/main/java'
 			srcDir "../src/mc${mcTarget}/java"
-			srcDir '../src/mc26/java'
+			if (is26) srcDir '../src/mc26/java'
 			srcDir "src/mc${mcTarget}/java"
 			exclude 'dev/farground/fabric/**'
 		}
@@ -33,6 +36,12 @@ sourceSets {
 			srcDir '../src/main/resources'
 			srcDir "../src/mc${mcTarget}/resources"
 			exclude 'fabric.mod.json'
+		}
+	}
+	// 1.21.1: Voxy (through Roxy) is compiled against small stand-ins; see WorldEngine in there.
+	if (!is26) {
+		voxyStubs {
+			java.srcDirs = ["src/mc${mcTarget}/voxyStubs/java"]
 		}
 	}
 }
@@ -61,6 +70,7 @@ neoForge {
 			sourceSet sourceSets.main
 		}
 	}
+	if (!is26) addModdingDependenciesTo(sourceSets.voxyStubs)
 }
 
 repositories {
@@ -87,12 +97,16 @@ repositories {
 dependencies {
 	// Only compiled against; never bundled. Distant Horizons is what Farground feeds on
 	// NeoForge; Cloth Config is optional and only powers the settings screen. Voxy is only
-	// here so the shared code compiles (Voxy itself is Fabric-only).
+	// here so the shared code compiles (Voxy itself is Fabric-only; on 1.21.1, Roxy runs it).
 	compileOnly "maven.modrinth:distanthorizons:${v.dh_version}"
 	compileOnly "maven.modrinth:cloth-config:${v.cloth_version}"
-	compileOnly "maven.modrinth:voxy:${v.voxy_version}"
-	// Voxy's classes refer to Fabric's loader, so it's needed to compile too (never bundled).
-	compileOnly "net.fabricmc:fabric-loader:0.20.1"
+	if (is26) {
+		compileOnly "maven.modrinth:voxy:${v.voxy_version}"
+		// Voxy's classes refer to Fabric's loader, so it's needed to compile too (never bundled).
+		compileOnly "net.fabricmc:fabric-loader:0.20.1"
+	} else {
+		compileOnly sourceSets.voxyStubs.output
+	}
 }
 
 processResources {
@@ -104,7 +118,7 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = javaVersion
 	it.options.encoding = 'UTF-8'
 }
 
@@ -150,9 +164,12 @@ tasks.register('combinedJar', Zip) {
 	}
 }
 
-// The asset download step asks for Java 21 by default; Minecraft 26.x needs Java 25, so use that.
-tasks.matching { it.name == 'downloadAssets' }.configureEach {
-	it.javaExecutable = javaToolchains.launcherFor {
+// The setup steps ask for Java 21 (always for the asset download, for the rest on 1.21.1). Everything
+// builds with Java 25, so use that and don't require a second Java.
+tasks.matching { it.name in ['downloadAssets', 'createMinecraftArtifacts'] }.configureEach {
+	def java25 = javaToolchains.launcherFor {
 		languageVersion = JavaLanguageVersion.of(25)
 	}.map { l -> l.executablePath.asFile.absolutePath }
+	it.javaExecutable = java25
+	if (it.hasProperty('toolsJavaExecutable')) it.toolsJavaExecutable = java25
 }

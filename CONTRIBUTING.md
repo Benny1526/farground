@@ -24,6 +24,7 @@ gradlew build -Pmc=26.4
 ```
 NeoForge:
 ```
+gradlew -p neoforge build -Pmc=1.21.1
 gradlew -p neoforge build -Pmc=26.2
 gradlew -p neoforge build -Pmc=26.3
 gradlew -p neoforge build -Pmc=26.4
@@ -46,7 +47,8 @@ $env:JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=$env:USERPROFILE\.gradle\soc
 - `src/mc26.2/`, `src/mc26.3/` and `src/mc26.4/`: code and mixins for one Minecraft version only. Both builds add
   the folder for the version being built (NeoForge also has its own `neoforge/src/mc*/`). Each has its own `farground.mixins.json`.
 - `src/mc26/`: what every 26.x version shares but 1.21.1 does differently, mostly in `GameCompat`.
-  `src/mc1.21.1/` has its own copy of those classes (Fabric only; Voxy runs there through Roxy).
+  `src/mc1.21.1/` has its own copy of those classes. Voxy runs there through Roxy; the NeoForge build compiles
+  against small stand-ins for it (`neoforge/src/mc1.21.1/voxyStubs/`), which never go into the jar.
 - `versions/<mc>.properties` and `neoforge/versions/<mc>.properties`: library versions per
   Minecraft version.
 

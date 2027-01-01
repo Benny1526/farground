@@ -1,5 +1,5 @@
-# Builds every release jar (one per Minecraft version; the 26.x ones work on Fabric and NeoForge) and
-# puts them in dist/.
+# Builds every release jar and puts them in dist/: one per 26.x version (works on Fabric and NeoForge),
+# and one per loader for 1.21.1.
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File publishing\build-release.ps1
 # Stops at the first failed build; dist/ is only touched once all builds have passed.
 
@@ -8,25 +8,27 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $versions = @('26.2', '26.3', '26.4')
-$fabricOnly = @('1.21.1')
+$separate = @('1.21.1')
 $modVersion = (Select-String -Path 'gradle.properties' -Pattern '^version=(.+)$').Matches[0].Groups[1].Value.Trim()
-Write-Host "Building Farground $modVersion for Minecraft $(($versions + $fabricOnly) -join ', ')"
+Write-Host "Building Farground $modVersion for Minecraft $(($versions + $separate) -join ', ')"
 
-foreach ($mc in $versions + $fabricOnly) {
+foreach ($mc in $versions + $separate) {
 	Write-Host "`n== Fabric $mc"
 	& .\gradlew.bat build "-Pmc=$mc"
 	if ($LASTEXITCODE -ne 0) { throw "Fabric build for $mc failed" }
 
-	if ($mc -in $fabricOnly) { continue }
 	Write-Host "`n== NeoForge $mc"
-	& .\gradlew.bat -p neoforge build combinedJar "-Pmc=$mc"
+	$tasks = if ($mc -in $separate) { @('build') } else { @('build', 'combinedJar') }
+	& .\gradlew.bat -p neoforge @tasks "-Pmc=$mc"
 	if ($LASTEXITCODE -ne 0) { throw "NeoForge build for $mc failed" }
 }
 
-$jars = foreach ($mc in $versions + $fabricOnly) {
-	if ($mc -in $fabricOnly) {
+$jars = foreach ($mc in $versions + $separate) {
+	if ($mc -in $separate) {
 		Copy-Item "build\libs\farground-$modVersion+$mc.jar" "build\libs\farground-$modVersion+$mc-fabric.jar" -Force
+		Copy-Item "neoforge\build\libs\farground-neoforge-$modVersion+$mc.jar" "neoforge\build\libs\farground-$modVersion+$mc-neoforge.jar" -Force
 		"build\libs\farground-$modVersion+$mc-fabric.jar"
+		"neoforge\build\libs\farground-$modVersion+$mc-neoforge.jar"
 	} else { "neoforge\build\combined\farground-$modVersion+$mc-fabric-neoforge.jar" }
 }
 foreach ($j in $jars) {

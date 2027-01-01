@@ -5,7 +5,8 @@ and [Distant Horizons](https://modrinth.com/mod/distanthorizons).** Fills in the
 landscape around you, nearest first, while you play, and stays out of your way.
 
 ## Why Farground
-- **Fabric or NeoForge.** On NeoForge it works with Distant Horizons (Voxy is Fabric-only).
+- **Fabric or NeoForge.** On NeoForge it works with Distant Horizons (Voxy is Fabric-only), and on
+  Minecraft 1.21.1 also with Roxy.
 - **Works with either LOD mod.** Voxy, Distant Horizons, or both. With Distant Horizons,
   Farground takes over the generating and DH just draws (DH's own generator is paused while
   Farground runs; your DH settings aren't changed).
@@ -52,7 +53,7 @@ display shows progress and roughly how long is left; `/farground` shows details.
 
 ## Works with
 - Singleplayer and LAN hosting.
-- [Roxy](https://modrinth.com/mod/roxy) on Minecraft 1.21.1 (Fabric), which runs Voxy there.
+- [Roxy](https://modrinth.com/mod/roxy) on Minecraft 1.21.1 (Fabric and NeoForge), which runs Voxy there.
 - Dedicated servers with Distant Horizons, or with Voxy and
   [Voxy Server](https://modrinth.com/mod/voxyserver).
   On a server it keeps going while nobody is online, area jobs carry on after a restart, and
@@ -69,8 +70,9 @@ display shows progress and roughly how long is left; `/farground` shows details.
 - NeoForge: Distant Horizons 3.3.3+.
 - On 26.4.1, use Distant Horizons 3.5.0 or newer.
 
-**Minecraft 1.21.1** (Java 21): Fabric only.
+**Minecraft 1.21.1** (Java 21): a separate file for each loader.
 - Distant Horizons 3.4.1+, or [Roxy](https://modrinth.com/mod/roxy), which runs Voxy on 1.21.1.
+- Fabric also needs Fabric API.
 
 ## Source
 [github.com/Benny1526/farground](https://github.com/Benny1526/farground) (MIT). Bug reports and translations welcome there.

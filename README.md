@@ -1,9 +1,9 @@
 # Farground
 
-A Fabric and NeoForge mod for Minecraft 26.2, 26.3, 26.4 and 26.4.1 (and 1.21.1 on Fabric) that fills in
-distant terrain for [Voxy](https://modrinth.com/mod/voxy), [Roxy](https://modrinth.com/mod/roxy) (1.21.1) or
-[Distant Horizons](https://modrinth.com/mod/distanthorizons) in the background, nearest first, while staying out of your way. Works in singleplayer, when
-hosting a LAN world, and on dedicated servers.
+A Fabric and NeoForge mod for Minecraft 26.2, 26.3, 26.4, 26.4.1 and 1.21.1 that fills in distant
+terrain for [Voxy](https://modrinth.com/mod/voxy), [Roxy](https://modrinth.com/mod/roxy) (1.21.1) or
+[Distant Horizons](https://modrinth.com/mod/distanthorizons) in the background, nearest first, while
+staying out of your way. Works in singleplayer, when hosting a LAN world, and on dedicated servers.
 
 **Download:** [GitHub releases](https://github.com/Benny1526/farground/releases) ·
 [CurseForge](https://www.curseforge.com/projects/1767570) · [Modrinth](https://modrinth.com/mod/farground)
@@ -13,7 +13,7 @@ Each 26.x file works on both Fabric and NeoForge.
 
 | | 26.2 | 26.3 | 26.4 and 26.4.1 |
 |---|---|---|---|
-| Jar | `farground-2.0.3+26.2-fabric-neoforge.jar` | `farground-2.0.3+26.3-fabric-neoforge.jar` | `farground-2.0.3+26.4-fabric-neoforge.jar` |
+| Jar | `farground-2.0.4+26.2-fabric-neoforge.jar` | `farground-2.0.4+26.3-fabric-neoforge.jar` | `farground-2.0.4+26.4-fabric-neoforge.jar` |
 | Fabric Loader | 0.18+ | 0.18+ | 0.20.1+ |
 | NeoForge | 26.2.0.93+ | 26.3.0.99+ | 26.4.0.10-beta+ |
 | Distant Horizons (both loaders) | 3.3.3+ | 3.3.4+ | 3.4.1+ |
@@ -26,13 +26,16 @@ Each 26.x file works on both Fabric and NeoForge.
   Mods → Farground → Config).
 - **Dedicated servers:** Distant Horizons on either loader, or on Fabric Voxy Server (+ Voxy, Sodium).
 
-**Minecraft 1.21.1** (Fabric only): `farground-2.0.3+1.21.1-fabric.jar`, Java 21+, Fabric Loader 0.18+,
-Fabric API, and Distant Horizons 3.4.1+ (tested with 3.5.0) or, from Farground 2.0.3,
-[Roxy](https://modrinth.com/mod/roxy) (tested with 0.5.1), which runs Voxy on 1.21.1. Follow Roxy's
-own instructions for the Voxy file it needs and where to put it. Mod Menu + Cloth Config are
-optional, for the settings screen. Tested in singleplayer; not yet on a dedicated server.
+**Minecraft 1.21.1** has a separate file for each loader, and needs Java 21+:
+- **Fabric:** `farground-2.0.4+1.21.1-fabric.jar`, with Fabric Loader 0.18+ and Fabric API.
+- **NeoForge:** `farground-2.0.4+1.21.1-neoforge.jar` (tested with NeoForge 21.1.269).
 
-Voxy is Fabric-only, so on NeoForge Farground works with Distant Horizons. There is no Forge
+Both work with Distant Horizons 3.4.1+ (tested with 3.5.0), with [Roxy](https://modrinth.com/mod/roxy)
+(tested with 0.5.1), which runs Voxy on 1.21.1, or with both. Follow Roxy's own instructions for the
+other mods it needs, the Voxy file, and where to put it. Cloth Config (and Mod Menu on Fabric) is optional,
+for the settings screen. Tested in singleplayer; not yet on a dedicated server.
+
+Voxy itself is Fabric-only, so on NeoForge 26.x Farground works with Distant Horizons. There is no Forge
 version: no LOD mod runs on Forge for Minecraft 26.x.
 
 The 26.4 file also works on 26.4.1, with Distant Horizons 3.5.0 or newer (3.4.1 only runs on 26.4).
@@ -225,6 +228,7 @@ gradlew build -Pmc=26.4
 ```
 NeoForge (shares all the code in `src/`; only the loader hookup lives in `neoforge/src/`):
 ```
+gradlew -p neoforge build -Pmc=1.21.1
 gradlew -p neoforge build -Pmc=26.2
 gradlew -p neoforge build -Pmc=26.3
 gradlew -p neoforge build -Pmc=26.4

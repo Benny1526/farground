@@ -1,5 +1,7 @@
 package dev.farground;
 
+import net.minecraft.server.level.ChunkTrackingView;
+
 import java.util.Arrays;
 import java.util.function.DoubleSupplier;
 
@@ -14,11 +16,8 @@ import java.util.function.DoubleSupplier;
  * Within each ring, the tiles in the direction you are looking come first, so the horizon in
  * front of you fills in before the land behind you.
  *
- * The skipped middle matches Minecraft's own view distance, which is round: it sends a chunk when
- * it is within the view distance by straight-line distance, with a 2-chunk allowance (see
- * ChunkTrackingView.isWithinDistance). Skipping a square instead left the corners between that
- * circle and the square empty until you moved. A chunk is skipped only if it is inside both the
- * old square and Minecraft's circle, so nothing that was generated before is skipped now.
+ * The skipped middle is the land Minecraft loads around the player itself, which is round (see
+ * {@link #skipped}). Skipping a square instead left the corners between the two empty until you moved.
  */
 public final class Spiral {
 	public static final int TILE = 8;
@@ -83,16 +82,17 @@ public final class Spiral {
 	}
 
 	/**
-	 * Whether the chunk at this offset from the center is one Minecraft loads itself with this view
-	 * distance (so it is skipped): within the view distance as a square, and within Minecraft's circle.
+	 * Whether the chunk at this offset from the center is one the LOD mod gets from Minecraft itself with
+	 * this view distance, so Farground can skip it. Voxy only takes a chunk once all eight around it are
+	 * loaded too, so that is what counts; the outermost loaded chunks have to be handed over. Minecraft is
+	 * asked, because its circle isn't the same in every version.
 	 */
 	public static boolean skipped(int dx, int dz, int viewDistance) {
 		if (viewDistance <= 0) return false;
 		int ax = Math.abs(dx), az = Math.abs(dz);
 		if (Math.max(ax, az) > viewDistance) return false;
-		// Minecraft: ChunkTrackingView.isWithinDistance(..., includeOuterChunksAdjacentToViewBorder = true)
-		long ex = Math.max(0, ax - 2), ez = Math.max(0, az - 2);
-		return ex * ex + ez * ez < (long) viewDistance * viewDistance;
+		// The one diagonally further out is the last of the eight to be inside the circle.
+		return ChunkTrackingView.isWithinDistance(0, 0, viewDistance, ax + 1, az + 1, true);
 	}
 
 	/** How many chunks skipped() skips for this view distance. */

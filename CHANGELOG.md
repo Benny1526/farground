@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.4
+- **Minecraft 1.21.1 on NeoForge**, with Distant Horizons, [Roxy](https://modrinth.com/mod/roxy), or
+  both. It's a separate file from the Fabric one.
+- **No more holes at the corners of your view distance.** With Voxy (and Roxy), a few chunks at each
+  corner of the land Minecraft loads around you stayed empty in the distance until you moved, because
+  Voxy only takes a chunk once all the chunks around it are loaded. On 1.21.1 it was twice as many:
+  that version loads a slightly different circle than Farground expected. Distant Horizons wasn't
+  affected in testing. Existing worlds fill in by themselves.
+
 ## 2.0.3
 - **Works with [Roxy](https://modrinth.com/mod/roxy) on Minecraft 1.21.1** (Fabric). Roxy runs Voxy
   on older Minecraft versions; Farground now fills in distant terrain for it, on its own or together
